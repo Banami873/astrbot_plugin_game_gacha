@@ -36,6 +36,8 @@ AstrBot 插件：明日方舟 + 星穹铁道抽卡模拟器。两个游戏各一
 规则与词表在 `skills/no-wenyan/`，写完可跑 `python skills/no-wenyan/scripts/check.py <文件>` 查命中的词
 （在插件目录下跑，纯标准库，PATH 上的 python 也行）。
 玩家能感知的改动随手写进 `CHANGELOG.md` 的 `[Unreleased]` 一节；纯内部改动（规范、脚本、注释）不写。
+面向用户的文字（README、CHANGELOG、帮助文案、回复）只写「什么变成了什么」：好处、防住了什么问题、
+和旧行为的对比都不写；术语只用 README 里解释过的，宾语给名词，不写「那份」这类指代。
 
 ## Git
 
