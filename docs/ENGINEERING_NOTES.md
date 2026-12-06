@@ -109,6 +109,14 @@ import 具体游戏包，两条都由 `tests/test_architecture.py` 守着。
 - **刷新是幂等的，别把「玩家觉得缺」当快照过期**：星铁 `collect()` 重跑出来的池与名册与仓库
   逐条一致，就说明上游没变。`pools.json` 在 2026-11-22 就已经抓到 12-02 才开的 068 期——wiki
   会提前排档期。历史卡池「只到版本上半」属于收录范围问题，跑刷新补不出来。
+- **快照分两层，运行时别写包内**：包内 `resources/ark/snapshot/` 是随包的冷启动基线，
+  由 `tools/build_data.py` 与 refresh 的 CLI 重建、发版时提交；运行时刷新改写
+  `<plugin_data>/assets/ark/snapshot/`。以前两者是同一个路径，于是每自动刷新一次 git 工作区
+  就脏一批——`fetched_at` 每轮都变（玩家还会看到「数据更新于」），内容一个字没改也照脏；
+  市场安装的插件目录也未必可写。读的时候按落盘时间**整层**选：覆盖层三份齐全、且不旧于基线
+  才用它，缺一份就退回基线。做成整层是因为骨架与名单必须同代——新池配旧名单会让池名与干员
+  对不上，比读到旧数据难查得多。`limits.json` 这一轮没搬，仍写包内，搬它要连
+  `load_discounts` 的读取路径一起改。
 - **`tools/build_data.py` 之后必须跟一次 `tools/build_limits.py`**，否则新限定池进不了
   契约 200 档名单，红在 `tests/test_exchange.py::TestLimitsTableIsInSync`（故意的）。
   `build_limits.py` 没有 `--offline`，自检开关是 `--check`。

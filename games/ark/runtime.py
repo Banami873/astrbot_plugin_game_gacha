@@ -27,6 +27,7 @@ from typing import AsyncIterator, Sequence
 
 from astrbot.api import logger
 
+from ...core import assets as assets_module
 from ...core import economy
 from ...core import pity as pity_module
 from ...core import store as store_module
@@ -193,6 +194,46 @@ class ArkRuntime:
         self.reward_rules = pool_module.load_limited_rewards(RULES_PATH)
         self.pick_rules = pool_module.load_pick_rules(RULES_PATH)
 
+    def _runtime_layer(self) -> tuple[Path, Path, Path]:
+        """运行时刷新的落点：`<data>/assets/ark/snapshot/` 下三份快照。
+
+        包内 `resources/ark/snapshot/` 只作冷启动基线，重建由 `tools/build_data.py` 与
+        refresh 的 CLI 负责。运行时**不写包内**：否则每刷一次 git 工作区就脏一批，
+        市场安装的插件目录也未必可写。
+
+        Returns:
+            `(骨架, 干员, 名单)` 三个路径，目录不保证已存在。
+        """
+        if self.data_dir is None:
+            return SNAPSHOT_PATH, CHAR_SNAPSHOT_PATH, BANNER_SNAPSHOT_PATH
+        layer = assets_module.assets_dir(self.data_dir, self.game_id) / "snapshot"
+        return (
+            layer / SNAPSHOT_PATH.name,
+            layer / CHAR_SNAPSHOT_PATH.name,
+            layer / BANNER_SNAPSHOT_PATH.name,
+        )
+
+    def _snapshot_layer(self) -> tuple[Path, Path, Path]:
+        """读哪一层快照：覆盖层三份齐全、且不旧于基线，才整层用覆盖层。
+
+        三份必须同层——新骨架配旧名单会让池名与干员对不上，比读到旧数据更难查。
+        新旧按落盘时间比：运行时刷新把三份一起写进覆盖层，谁后写谁赢；发版换了基线后
+        基线更新，老用户那份旧覆盖层自然让位。
+
+        Returns:
+            `(骨架, 干员, 名单)` 三个读取路径。
+        """
+        baseline = (SNAPSHOT_PATH, CHAR_SNAPSHOT_PATH, BANNER_SNAPSHOT_PATH)
+        runtime_layer = self._runtime_layer()
+        if not all(path.is_file() for path in runtime_layer):
+            return baseline
+        try:
+            if runtime_layer[0].stat().st_mtime < baseline[0].stat().st_mtime:
+                return baseline
+        except OSError:
+            return baseline
+        return runtime_layer
+
     def _load_snapshot(self) -> None:
         # 名单先装、再套到卡池上：池名与类别都以 PRTS 为准，没名单的池保持原样。
         """装载卡池快照、名单、入池时点与限定索引。
@@ -201,13 +242,14 @@ class ArkRuntime:
         骨架推。反过来会得到一份没有池名的快照，而限定范围是从骨架推的，缺了它庆典池会把
         2019 年的限定干员也放进来。
         """
-        self.banners = banner_module.load_banners(BANNER_SNAPSHOT_PATH)
+        gacha_path, _char_path, banner_path = self._snapshot_layer()
+        self.banners = banner_module.load_banners(banner_path)
         try:
             self.snapshot = pool_module.load_snapshot(
-                SNAPSHOT_PATH, self.category_map, self.unimplemented
+                gacha_path, self.category_map, self.unimplemented
             )
         except FileNotFoundError:
-            self._load_error = f"卡池快照不存在：{SNAPSHOT_PATH.name}"
+            self._load_error = f"卡池快照不存在：{gacha_path.name}"
             logger.error(f"{_LOG} {self._load_error}")
             return
         except ValueError as exc:
@@ -242,10 +284,11 @@ class ArkRuntime:
 
         干员表与卡池快照分开装载：缺了干员表只是不能抽卡，查询仍然可用。
         """
+        _gacha_path, char_path, _banner_path = self._snapshot_layer()
         try:
-            self.roster = roster_module.load_roster(CHAR_SNAPSHOT_PATH)
+            self.roster = roster_module.load_roster(char_path)
         except FileNotFoundError:
-            self._roster_error = f"干员数据不存在：{CHAR_SNAPSHOT_PATH.name}"
+            self._roster_error = f"干员数据不存在：{char_path.name}"
             logger.error(f"{_LOG} {self._roster_error}")
             return
         except ValueError as exc:
@@ -405,9 +448,13 @@ class ArkRuntime:
             self._load_snapshot()
             self._load_roster()
 
+        gacha_path, char_path, banner_path = self._runtime_layer()
         return await asyncio.to_thread(
             refresh_module.refresh_checkpoint,
             self.data_dir,
+            gacha_path,
+            char_path,
+            banner_path,
             reload_data=reload_data,
             reload_discounts=self._load_discounts,
         )

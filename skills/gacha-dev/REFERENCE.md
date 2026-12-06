@@ -75,7 +75,8 @@
 老布局搬迁走 `migrate_tree()`，只搬、不覆盖。
 
 入库边界：字体文件不进库，`fonts.json` 进库；星铁出图的四份映射、`warp-bg.webp`、`path_icons/*.png`
-**必须进库**——缺了不报错，只会安静画错。仓库里也不许出现 `data/` 与 `cache/` 两个目录：
+**必须进库**——缺了不报错，只会安静画错。方舟快照三份（`resources/ark/snapshot/*.json`）也**进库**，
+作冷启动基线；运行时刷新写 `<plugin_data>/assets/ark/snapshot/`，不进库，基线只在发版时更新。仓库里也不许出现 `data/` 与 `cache/` 两个目录：
 那是插件目录，不是 AstrBot 根目录，在里面跑 python 会生成含 `jwt_secret` 的 `data/cmd_config.json`。
 
 `fonts.json` 由用户本人手改：只在链尾补兜底，不动他的首选顺序。
