@@ -35,6 +35,7 @@ AstrBot 插件：明日方舟 + 星穹铁道抽卡模拟器。两个游戏各一
 全程中文：注释、文档字符串、日志、提交信息。中文不用比喻和四字口令代替直说，有直白的说法就用直白的说法；
 规则与词表在 `skills/no-wenyan/`，写完可跑 `python skills/no-wenyan/scripts/check.py <文件>` 查命中的词
 （在插件目录下跑，纯标准库，PATH 上的 python 也行）。
+玩家能感知的改动随手写进 `CHANGELOG.md` 的 `[Unreleased]` 一节；纯内部改动（规范、脚本、注释）不写。
 
 ## Git
 
