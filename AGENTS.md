@@ -33,3 +33,20 @@ AstrBot 插件：明日方舟 + 星穹铁道抽卡模拟器。两个游戏各一
 ## 约定
 
 全程中文：注释、文档字符串、日志、提交信息。写中文文档或长回复之前先过 `/no-wenyan`。
+
+## Git
+
+- `master` 是常驻可跑线：随时可提交，前提是相关用例是绿的（该跑哪几条看 `SKILL.md` 的对照表）。
+  发版只是打 tag，没有单独的发布分支。
+- 一次提交改得完、中间态不红 → 直接提 `master`。要多次提交且中间态跑不起来（新功能、重构、
+  换数据源、改出图）→ 从 `master` 开 `dev/<主题>`（如 `dev/snapshot-layers`），合回后即删。
+- 合回 `master`：`git rebase master` 后 `git merge --ff-only`。没推送过的分支才 rebase，推过就 `--no-ff` 合并。
+- 版本号到发版才定，按语义化版本看改动性质（对外契约变 → minor，只动内部 → patch）；分支名不带版本号。
+- 提交信息 `type(scope): 中文主题`。type 只取 feat / fix / docs / refactor / test / chore；scope 可省，
+  写了就填模块名（`hsr` / `core` / `render` 这种）；主题一句话讲清改了什么。
+- 一个改动一个提交：同一件事的代码、用例、文案放一起（拆开中间态跑不过 `test_copy_consistency`）；
+  快照重生与素材重建单独一提交，不跟逻辑混。
+- 不改写已推送的历史；真要改先 `git bundle create <路径> --all` 留一份；force 只用 `--force-with-lease`。
+- 不许 `git add -A`：先 `git status`，再按路径 add。`status` 冒出一大片 `M` 而 `git diff` 为空，
+  是索引里的尺寸过期（不是内容变了），跑 `git add --renormalize .` 重算，别把那批 `M` 提交。
+- `dev/` 只给手上的分支；旧线归 `archive/`（`archive/pre-1.0` 是 1.0 前的发育史，只查不用）。

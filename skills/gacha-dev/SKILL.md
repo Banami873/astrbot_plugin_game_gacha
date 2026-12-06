@@ -50,18 +50,13 @@ P=data/plugins/astrbot_plugin_game_gacha
 先跑 `tools/preview_hsr_render.py --single` / `--card` / `--ids`，三种图都正常再动别的。
 
 ### 发版
-`master` 是发布线，平时只有一个占位提交；开发全在 `dev/pre1.0`。
-1. 在 `dev/pre1.0` 上三处版本号一起改：`metadata.yaml`、`main.PLUGIN_VERSION`、README 徽章；CHANGELOG 顶部那一节同名。
-2. 跑 `tests/test_release.py`（专查这几处脱节）、`tools/selfcheck.py`，以及全量 `pytest -m "contract or rules or heavy"`。
-3. 把 dev 的文件树整体覆盖到 master。不要用 `merge --squash`：两侧 README 会 add/add 冲突。
-   ```bash
-   git switch master
-   git restore --source=dev/pre1.0 -- .
-   git add -A && git commit -m "release: v1.0.0"
-   git tag -a v1.0.0 -m "v1.0.0"
-   ```
-4. 推送顺序不能反：先 `git push origin dev/pre1.0`，再 `git push --force-with-lease origin master`（首次覆盖才要 force），最后 `git push origin v1.0.0`。发完把 GitHub 默认分支切回 `master`。
-5. 动历史之前先 `git bundle create <路径> --all` 留一份。
+`master` 是常驻可跑线，发版就是「改版本号 + 打 tag」：没有发布分支，也不需要覆盖或强推。
+1. 确认 `git status` 干净、人在 `master` 上、`dev/x.y` 都合回来了。
+2. 三处版本号一起改：`metadata.yaml`、`main.PLUGIN_VERSION`、README 徽章；CHANGELOG 顶部那一节同名（`## [X.Y.Z] - 日期`）。
+3. 跑 `tests/test_release.py`（专查这几处脱节）、`tools/selfcheck.py`，以及全量 `pytest -m "contract or rules or heavy"`。
+4. 提交 `chore(release): vX.Y.Z`，再 `git tag -a vX.Y.Z -m "vX.Y.Z"`。tag 打在这个提交上，它同时是最新发布点。
+5. 推：先 `git push origin master`，再 `git push origin vX.Y.Z`。顺序反了会推出指向不存在提交的 tag。
+6. 动历史之前先 `git bundle create <路径> --all` 留一份。
 
 ## 改了哪里，跑哪几条
 
