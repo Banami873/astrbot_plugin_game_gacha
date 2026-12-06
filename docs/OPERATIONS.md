@@ -84,7 +84,7 @@
 `data/cmd_config.json`。
 
 ```bash
-cd /e/Githubs/AstrBot
+cd <AstrBot 根目录>
 
 # 方舟：卡池、干员、PRTS 名单三份快照
 ./.venv/Scripts/python.exe data/plugins/astrbot_plugin_game_gacha/tools/build_data.py
@@ -165,7 +165,7 @@ cd /e/Githubs/AstrBot
 ## 八、自检与测试
 
 ```bash
-cd /e/Githubs/AstrBot
+cd <AstrBot 根目录>
 
 # 自检：库表、快照、资源是否齐
 ./.venv/Scripts/python.exe data/plugins/astrbot_plugin_game_gacha/tools/selfcheck.py

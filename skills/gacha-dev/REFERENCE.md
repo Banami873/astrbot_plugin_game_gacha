@@ -92,8 +92,8 @@
 
 ### 三层标记
 
-仓库没有 `pytest.ini`，而 `pytest` 是从 `E:/Githubs/AstrBot` 执行的，rootdir 会落到
-AstrBot 根的 `pyproject.toml`——所以**不要新建 `pytest.ini`**（它不会被读到）。
+仓库没有 `pytest.ini`，而 `pytest` 要从 AstrBot 根目录（有 `pyproject.toml` 的那一层）执行，
+rootdir 会落到那份 `pyproject.toml`——所以**不要新建 `pytest.ini`**（它不会被读到）。
 标记在 `tests/conftest.py` 里注册，并用一个收集钩子强制：
 
 ```python
