@@ -1,0 +1,412 @@
+{
+  "1001": {
+    "slug": "march-7th",
+    "star": 4,
+    "file": "march-7th.DgPmy_sm.webp"
+  },
+  "1002": {
+    "slug": "dan-heng",
+    "star": 4,
+    "file": "dan-heng.CtntCntS.webp"
+  },
+  "1003": {
+    "slug": "himeko",
+    "star": 5,
+    "file": "himeko.Dgozsb1z.webp"
+  },
+  "1004": {
+    "slug": "welt",
+    "star": 5,
+    "file": "welt.1kwqlfus.webp"
+  },
+  "1005": {
+    "slug": "kafka",
+    "star": 5,
+    "file": "kafka.Djr8a5s9.webp"
+  },
+  "1006": {
+    "slug": "silver-wolf",
+    "star": 5,
+    "file": "silver-wolf.CgKSQV0v.webp"
+  },
+  "1008": {
+    "slug": "arlan",
+    "star": 4,
+    "file": "arlan.BCwi3OO_.webp"
+  },
+  "1009": {
+    "slug": "asta",
+    "star": 4,
+    "file": "asta.CGn88H6E.webp"
+  },
+  "1013": {
+    "slug": "herta",
+    "star": 4,
+    "file": "herta.DLAdjcjK.webp"
+  },
+  "1014": {
+    "slug": "saber",
+    "star": 5,
+    "file": "saber.rr7hcYt_.webp"
+  },
+  "1015": {
+    "slug": "archer",
+    "star": 5,
+    "file": "archer.CWVKsScP.webp"
+  },
+  "1101": {
+    "slug": "bronya",
+    "star": 5,
+    "file": "bronya.DIe1CBq4.webp"
+  },
+  "1102": {
+    "slug": "seele",
+    "star": 5,
+    "file": "seele.BfrSvj2y.webp"
+  },
+  "1103": {
+    "slug": "serval",
+    "star": 4,
+    "file": "serval.10DR4xbB.webp"
+  },
+  "1104": {
+    "slug": "gepard",
+    "star": 5,
+    "file": "gepard.Bzx27_Zl.webp"
+  },
+  "1105": {
+    "slug": "natasha",
+    "star": 4,
+    "file": "natasha.EjX1icqf.webp"
+  },
+  "1106": {
+    "slug": "pela",
+    "star": 4,
+    "file": "pela.DSYQTMuF.webp"
+  },
+  "1107": {
+    "slug": "clara",
+    "star": 5,
+    "file": "clara.BzHYxDL_.webp"
+  },
+  "1108": {
+    "slug": "sampo",
+    "star": 4,
+    "file": "sampo.B2k4V6Ot.webp"
+  },
+  "1109": {
+    "slug": "hook",
+    "star": 4,
+    "file": "hook.B7oYhOZV.webp"
+  },
+  "1110": {
+    "slug": "lynx",
+    "star": 4,
+    "file": "lynx.yqdHtI13.webp"
+  },
+  "1111": {
+    "slug": "luka",
+    "star": 4,
+    "file": "luka.NT5tBmnU.webp"
+  },
+  "1112": {
+    "slug": "topaz",
+    "star": 5,
+    "file": "topaz.Do1uGJEE.webp"
+  },
+  "1201": {
+    "slug": "qingque",
+    "star": 4,
+    "file": "qingque.7NUPgXP0.webp"
+  },
+  "1202": {
+    "slug": "tingyun",
+    "star": 4,
+    "file": "tingyun.BnEovG-y.webp"
+  },
+  "1203": {
+    "slug": "luocha",
+    "star": 5,
+    "file": "luocha.ToUkXOX3.webp"
+  },
+  "1204": {
+    "slug": "jing-yuan",
+    "star": 5,
+    "file": "jing-yuan.CBzKdc3w.webp"
+  },
+  "1205": {
+    "slug": "blade",
+    "star": 5,
+    "file": "blade.BadcNb-v.webp"
+  },
+  "1206": {
+    "slug": "sushang",
+    "star": 4,
+    "file": "sushang.q-ZEtDnw.webp"
+  },
+  "1207": {
+    "slug": "yukong",
+    "star": 4,
+    "file": "yukong.BBCPPoNK.webp"
+  },
+  "1208": {
+    "slug": "fu-xuan",
+    "star": 5,
+    "file": "fu-xuan.OBIwLsj7.webp"
+  },
+  "1209": {
+    "slug": "yanqing",
+    "star": 5,
+    "file": "yanqing.6b03yaQz.webp"
+  },
+  "1210": {
+    "slug": "guinaifen",
+    "star": 4,
+    "file": "guinaifen.Dp8iKGHi.webp"
+  },
+  "1211": {
+    "slug": "bailu",
+    "star": 5,
+    "file": "bailu.Tz8LVsDq.webp"
+  },
+  "1212": {
+    "slug": "jingliu",
+    "star": 5,
+    "file": "jingliu.C-YCvfv8.webp"
+  },
+  "1213": {
+    "slug": "imbibitor-lunae",
+    "star": 5,
+    "file": "imbibitor-lunae.1Yng-P-H.webp"
+  },
+  "1214": {
+    "slug": "xueyi",
+    "star": 4,
+    "file": "xueyi.Bkknhazb.webp"
+  },
+  "1215": {
+    "slug": "hanya",
+    "star": 4,
+    "file": "hanya.BwCM0pAE.webp"
+  },
+  "1217": {
+    "slug": "huohuo",
+    "star": 5,
+    "file": "huohuo.GejPxrjh.webp"
+  },
+  "1218": {
+    "slug": "jiaoqiu",
+    "star": 5,
+    "file": "jiaoqiu.CMIwV6wC.webp"
+  },
+  "1220": {
+    "slug": "feixiao",
+    "star": 5,
+    "file": "feixiao.Cd_Yfa8p.webp"
+  },
+  "1221": {
+    "slug": "yunli",
+    "star": 5,
+    "file": "yunli.YvIuixwT.webp"
+  },
+  "1222": {
+    "slug": "lingsha",
+    "star": 5,
+    "file": "lingsha.5OC87Ve4.webp"
+  },
+  "1223": {
+    "slug": "moze",
+    "star": 4,
+    "file": "moze.DqfOViSx.webp"
+  },
+  "1225": {
+    "slug": "fugue",
+    "star": 5,
+    "file": "fugue.CGT--z8W.webp"
+  },
+  "1301": {
+    "slug": "gallagher",
+    "star": 4,
+    "file": "gallagher.rke_lZcG.webp"
+  },
+  "1302": {
+    "slug": "argenti",
+    "star": 5,
+    "file": "argenti.Dz21ObZF.webp"
+  },
+  "1303": {
+    "slug": "ruan-mei",
+    "star": 5,
+    "file": "ruan-mei.B932-klJ.webp"
+  },
+  "1304": {
+    "slug": "aventurine",
+    "star": 5,
+    "file": "aventurine.D4Xzsgxv.webp"
+  },
+  "1305": {
+    "slug": "dr-ratio",
+    "star": 5,
+    "file": "dr-ratio.DmgM9TKh.webp"
+  },
+  "1306": {
+    "slug": "sparkle",
+    "star": 5,
+    "file": "sparkle.sLkQb_-8.webp"
+  },
+  "1307": {
+    "slug": "black-swan",
+    "star": 5,
+    "file": "black-swan.5BjJqWBS.webp"
+  },
+  "1308": {
+    "slug": "acheron",
+    "star": 5,
+    "file": "acheron.N0Hhszen.webp"
+  },
+  "1309": {
+    "slug": "robin",
+    "star": 5,
+    "file": "robin.CL5Ujp1v.webp"
+  },
+  "1310": {
+    "slug": "firefly",
+    "star": 5,
+    "file": "firefly.BxCx4pFw.webp"
+  },
+  "1312": {
+    "slug": "misha",
+    "star": 4,
+    "file": "misha.RMhC9tE9.webp"
+  },
+  "1313": {
+    "slug": "sunday",
+    "star": 5,
+    "file": "sunday.B-0E2_kA.webp"
+  },
+  "1314": {
+    "slug": "jade",
+    "star": 5,
+    "file": "jade.DLxHHhHI.webp"
+  },
+  "1315": {
+    "slug": "boothill",
+    "star": 5,
+    "file": "boothill.CUudhaZH.webp"
+  },
+  "1317": {
+    "slug": "rappa",
+    "star": 5,
+    "file": "rappa.Wc6TO-LW.webp"
+  },
+  "1321": {
+    "slug": "the-dahlia",
+    "star": 5,
+    "file": "the-dahlia._qeDUVsq.webp"
+  },
+  "1401": {
+    "slug": "the-herta",
+    "star": 5,
+    "file": "the-herta.KGSmhIFb.webp"
+  },
+  "1402": {
+    "slug": "aglaea",
+    "star": 5,
+    "file": "aglaea.CZjeqUJP.webp"
+  },
+  "1403": {
+    "slug": "tribbie",
+    "star": 5,
+    "file": "tribbie.BWn8Ljmu.webp"
+  },
+  "1404": {
+    "slug": "mydei",
+    "star": 5,
+    "file": "mydei.BCoYfAR8.webp"
+  },
+  "1405": {
+    "slug": "anaxa",
+    "star": 5,
+    "file": "anaxa.DhSquwYp.webp"
+  },
+  "1406": {
+    "slug": "cipher",
+    "star": 5,
+    "file": "cipher.8K4h4ARn.webp"
+  },
+  "1407": {
+    "slug": "castorice",
+    "star": 5,
+    "file": "castorice.BmmfXIal.webp"
+  },
+  "1408": {
+    "slug": "phainon",
+    "star": 5,
+    "file": "phainon.Cunn0lNs.webp"
+  },
+  "1409": {
+    "slug": "hyacine",
+    "star": 5,
+    "file": "hyacine.CXt_NRHI.webp"
+  },
+  "1410": {
+    "slug": "hysilens",
+    "star": 5,
+    "file": "hysilens.BDH3oeqO.webp"
+  },
+  "1412": {
+    "slug": "cerydra",
+    "star": 5,
+    "file": "cerydra.gV6cbpFd.webp"
+  },
+  "1413": {
+    "slug": "evernight",
+    "star": 5,
+    "file": "evernight.xy05O6ZB.webp"
+  },
+  "1414": {
+    "slug": "dan-heng-permansor-terrae",
+    "star": 5,
+    "file": "dan-heng-permansor-terrae.Btgt9k7Q.webp"
+  },
+  "1415": {
+    "slug": "cyrene",
+    "star": 5,
+    "file": "cyrene.qFXNKjDE.webp"
+  },
+  "1501": {
+    "slug": "sparxie",
+    "star": 5,
+    "file": "sparxie.CtjCFFYh.webp"
+  },
+  "1502": {
+    "slug": "yao-guang",
+    "star": 5,
+    "file": "yao-guang.DjxNwYzO.webp"
+  },
+  "1504": {
+    "slug": "ashveil",
+    "star": 5,
+    "file": "ashveil.BtVPTiHE.webp"
+  },
+  "1505": {
+    "slug": "evanescia",
+    "star": 5,
+    "file": "evanescia.adr32dZh.webp"
+  },
+  "1506": {
+    "slug": "silver-wolf-lv999",
+    "star": 5,
+    "file": "silver-wolf-lv999.IvTlZckf.webp"
+  },
+  "1507": {
+    "slug": "mortenax-blade",
+    "star": 5,
+    "file": "mortenax-blade.Bk-vWf6O.webp"
+  },
+  "1511": {
+    "slug": "aeon-aha",
+    "star": 5,
+    "file": "aeon-aha.Bj4Ylq8a.webp"
+  }
+}

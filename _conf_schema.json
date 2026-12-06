@@ -1,0 +1,223 @@
+{
+  "enable_image": {
+    "description": "是否生成抽卡结果图",
+    "type": "bool",
+    "default": true,
+    "hint": "开启时抽卡结果会模仿游戏内的抽卡界面渲染图片，关掉后一律返回文字。"
+  },
+  "image_quality": {
+    "description": "单抽立绘的画质",
+    "type": "string",
+    "default": "medium",
+    "options": [
+      "high",
+      "medium",
+      "low"
+    ],
+    "labels": [
+      "高",
+      "中",
+      "低"
+    ],
+    "hint": "只影响单抽立绘的缓存尺寸（高 1024px / 中 800px / 低 640px），十连半身像画质固定 180×360。改档位后已缓存的图不会自动重下，删掉缓存目录即可。",
+    "condition": {
+      "enable_image": true
+    }
+  },
+  "signin_reward": {
+    "description": "每日签到发放抽数",
+    "type": "int",
+    "default": 10,
+    "hint": "用户每天首次发 /抽卡签到 时发放的抽数。"
+  },
+  "newbie_bonus": {
+    "description": "新人礼发放抽数",
+    "type": "int",
+    "default": 30,
+    "hint": "用户第一次和插件交互时发放的抽数。"
+  },
+  "global_free": {
+    "description": "所有抽卡不消耗抽数",
+    "type": "bool",
+    "default": false,
+    "hint": "优先级最高：开了之后当前池与历史池都不需要花费抽数。"
+  },
+  "warehouse_page_size": {
+    "description": "仓库每页显示的条数",
+    "type": "int",
+    "default": 12,
+    "hint": "/仓库 指令每页显示的内容条数。仅接受 1–100 之间的整数，非法值回退到 12 。"
+  },
+  "check_times": {
+    "description": "每日检查更新时刻",
+    "type": "string",
+    "default": "04:00,12:00",
+    "hint": "每天在这些时刻检查方舟官方表、PRTS 名单、星铁卡池与站点素材映射有没有更新，有更新时自动拉取最新资源。留空则不自动检查（管理员可随时发 /抽卡更新 手动检查）。"
+  },
+  "allow_network": {
+    "description": "允许联网",
+    "type": "bool",
+    "default": true,
+    "hint": "关掉后只用随包快照，不下载立绘，也不做定时检查。离线环境下应当关掉，否则抽卡会卡在等网络。"
+  },
+  "multi_pull": {
+    "description": "一次多抽",
+    "type": "object",
+    "hint": "开启后 /十连 3 表示连续十连 3 次、/单抽 5 表示连续单抽 5 次。关掉时末尾的数字不生效。",
+    "items": {
+      "enabled": {
+        "description": "允许一次多抽",
+        "type": "bool",
+        "default": false,
+        "hint": "总开关。开启后 /十连 3 表示连续十连 3 次、/单抽 5 表示连续单抽 5 次。"
+      },
+      "max": {
+        "description": "多抽次数上限",
+        "type": "int",
+        "default": 10,
+        "hint": "一次多抽的次数上限。10 表示每次连续十连最多 100 抽、单抽最多 10 抽。",
+        "condition": {
+          "enabled": true
+        }
+      },
+      "text": {
+        "description": "多抽时只回复文字摘要",
+        "type": "bool",
+        "default": true,
+        "hint": "开启：多抽时仅回复一条抽卡摘要报告抽到的高星角色，防止刷屏。关闭：与一次次发抽卡命令行为一致。",
+        "condition": {
+          "enabled": true
+        }
+      },
+      "summary_limit": {
+        "description": "多抽摘要里次高星最多列几条",
+        "type": "int",
+        "default": 8,
+        "hint": "多抽文字摘要的次高星（方舟 5★ / 星铁 4★）超过这个数就只列前 N 条，防止刷屏。仅接受 1–100 之间的整数，非法值回退到 8 。",
+        "condition": {
+          "enabled": true,
+          "text": true
+        }
+      }
+    }
+  },
+  "history": {
+    "description": "历史卡池",
+    "type": "object",
+    "hint": "已结束的卡池能不能抽，以及这些抽卡结果写进哪本账。关闭时 /历史卡池 仍可查询，只是不能抽卡。",
+    "items": {
+      "enabled": {
+        "description": "开放历史卡池",
+        "type": "bool",
+        "default": false,
+        "hint": "允许用「历史」字段抽已结束的非常驻/复刻卡池。关闭时 /历史卡池 仍可查询历史卡池，但是不能抽卡。"
+      },
+      "free": {
+        "description": "历史池不耗抽",
+        "type": "bool",
+        "default": false,
+        "hint": "仅抽历史池时不需要花费抽数。",
+        "condition": {
+          "enabled": true
+        }
+      },
+      "save": {
+        "description": "历史池抽卡结果写入的数据库",
+        "type": "string",
+        "default": "sandbox",
+        "options": [
+          "sandbox",
+          "isolated",
+          "shared"
+        ],
+        "labels": [
+          "沙盒",
+          "隔离",
+          "同一存档"
+        ],
+        "hint": "沙盒：抽历史池时自动进入沙盒模式，所有数据保存在临时存档，不与主存档互通，退出历史池抽卡时删除临时存档；自动进入沙盒模式时，抽当期池会自动退出沙盒并照常计费。\n隔离：历史池数据写入与主存档隔离的持久历史存档，不污染主存档。\n同一存档：当前卡池历史卡池的仓库与契约均写入主档，但水位仍按池 id 隔离，不影响双方保底计数。",
+        "condition": {
+          "enabled": true
+        }
+      },
+      "tickets": {
+        "description": "隔离档的抽数来源",
+        "type": "string",
+        "default": "separate",
+        "options": [
+          "shared",
+          "separate"
+        ],
+        "labels": [
+          "共用",
+          "独立"
+        ],
+        "hint": "只在「历史池抽卡结果写入的数据库」选择「隔离」时生效。\n共用：扣主档抽数、结果写历史档。\n独立：历史池采用单独的抽数（抽数同样可通过 新人礼、/抽卡签到，/抽数修改 获取）。",
+        "condition": {
+          "enabled": true,
+          "save": "isolated"
+        }
+      },
+      "scope_ark": {
+        "description": "方舟历史池开放范围",
+        "type": "string",
+        "default": "list",
+        "options": [
+          "list",
+          "all"
+        ],
+        "labels": [
+          "名单",
+          "全部"
+        ],
+        "hint": "全部：所有符合范围的历史池都可抽。名单：只开「方舟历史池名单」里的池。",
+        "condition": {
+          "enabled": true
+        }
+      },
+      "pools_ark": {
+        "description": "方舟历史池名单",
+        "type": "list",
+        "items": {
+          "type": "string"
+        },
+        "default": [],
+        "hint": "每项写卡池全称，或「全称@YYYY-MM-DD」精确到日期。卡池全称可从 /历史卡池 方舟 的输出里复制。写错的名字会在启动日志中提示。",
+        "condition": {
+          "enabled": true,
+          "scope_ark": "list"
+        }
+      },
+      "scope_hsr": {
+        "description": "星铁历史池开放范围",
+        "type": "string",
+        "default": "list",
+        "options": [
+          "list",
+          "all"
+        ],
+        "labels": [
+          "名单",
+          "全部"
+        ],
+        "hint": "全部：所有首次角色 / 首次光锥跃迁都可抽。名单：只开「星铁历史池名单」里的池。",
+        "condition": {
+          "enabled": true
+        }
+      },
+      "pools_hsr": {
+        "description": "星铁历史池名单",
+        "type": "list",
+        "items": {
+          "type": "string"
+        },
+        "default": [],
+        "hint": "每项写卡池全称，或「全称@YYYY-MM-DD」精确到日期。卡池全称可从 /历史卡池 星铁 的输出里复制。写错的名字会在启动日志中提示",
+        "condition": {
+          "enabled": true,
+          "scope_hsr": "list"
+        }
+      }
+    }
+  }
+}
