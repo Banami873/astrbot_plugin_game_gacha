@@ -1,0 +1,5 @@
+# 库内与工作区统一用 LF。
+# Windows 上 core.autocrlf=true 会把检出写成 CRLF，之后任何工具按 LF 重写文件，索引里记的
+# 尺寸就过期了：git status 报一大批修改，git diff 却是空的。这一行让检出永远写 LF，
+# 也就不再产生那批假改动。
+* text=auto eol=lf

@@ -49,6 +49,7 @@ AstrBot 插件：明日方舟 + 星穹铁道抽卡模拟器。两个游戏各一
 - 一个改动一个提交：同一件事的代码、用例、文案放一起（拆开中间态跑不过 `test_copy_consistency`）；
   快照与素材的**有意重建**（写包内）单独一提交，运行时刷新写进 `<data>/` 的不进库。
 - 不改写已推送的历史；真要改先 `git bundle create <路径> --all` 留一份；force 只用 `--force-with-lease`。
-- 不许 `git add -A`：先 `git status`，再按路径 add。`status` 冒出一大片 `M` 而 `git diff` 为空，
-  是索引里的尺寸过期（不是内容变了），跑 `git add --renormalize .` 重算，别把那批 `M` 提交。
+- 不许 `git add -A`：先 `git status`，再按路径 add。`.gitattributes` 规定库内与工作区都用 LF，
+  别改回 CRLF；`status` 冒出一大片 `M` 而 `git diff` 为空，是索引里的尺寸过期（不是内容变了），
+  跑 `git add --renormalize .` 重算，别把那批 `M` 提交。
 - `dev/` 只给手上的分支；旧线归 `archive/`（`archive/pre-1.0` 是 1.0 前的发育史，只查不用）。
