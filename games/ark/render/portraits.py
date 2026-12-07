@@ -7,8 +7,10 @@
 - **精一立绘**（单抽大图）：PRTS media 的 `立绘_<中文名>_1.png`，走 MediaWiki 的缩略图
   路径取按画质档位缩过的版本（原图 2000px 以上，全量下载太大）。
 
-**立绘不进插件包**：318 人两套图 100 MB 量级，随包分发不现实。初始化时后台预热，抽到时
-若还没下到就当场取一次；取不到返回 `None`，由绘制层画占位。
+两套图落在两棵树里：半身像十连每次都用，进 `assets/`；精一立绘只有单抽大图用、318 张
+168 MB，进 `cache/`，用到才下。**立绘不进插件包**：318 人两套图 100 MB 量级，随包分发
+不现实。预热由 `glue.py` 起，只下十连要用的半身像；抽到时若还没下到就当场取一次，取不到
+返回 `None`，由绘制层画占位。
 
 PRTS 有 WAF：请求要带完整浏览器头，并且 **≤1 次/秒**——联调时连发四个请求全部被挡成空响应。
 """
@@ -25,6 +27,7 @@ from typing import Iterable, Sequence
 
 from PIL import Image
 
+from ....core import assets as assets_module
 from ....core import net as net_module
 
 KIND_HALF = "half"
@@ -101,10 +104,11 @@ def media_thumb_url(filename: str, width: int) -> str:
 
 
 class PortraitStore:
-    """两套立绘的磁盘缓存，`cache_dir` 下按 `half/` 与 `art/` 分两个目录。
+    """两套立绘的磁盘缓存：半身像在 `assets/half/`，精一立绘在 `cache/art/`。
 
     Args:
-        cache_dir: 缓存根目录，写图时才创建。
+        asset_root: 长期素材根目录（十连用），写图时才创建。
+        cache_root: 可以随时删的根目录（单抽大图用）；不给时与 `asset_root` 是同一个。
         allow_network: 是否允许下载；False 时只读已缓存的文件。
         quality: 画质档位，取 `QUALITY_WIDTHS` 的键，未知值按 `DEFAULT_QUALITY` 处理。
         timeout: 单次请求的超时秒数。
@@ -112,14 +116,16 @@ class PortraitStore:
 
     def __init__(
         self,
-        cache_dir: Path | str,
+        asset_root: Path | str,
+        cache_root: Path | str | None = None,
         *,
         allow_network: bool = True,
         quality: str = DEFAULT_QUALITY,
         timeout: int = 30,
     ):
         """记下配置，失败计数与停止标志初始为空。"""
-        self.root = Path(cache_dir)
+        self.root = Path(asset_root)
+        self.cache_root = Path(cache_root) if cache_root is not None else self.root
         self.allow_network = allow_network
         self.quality = quality if quality in QUALITY_WIDTHS else DEFAULT_QUALITY
         self.timeout = timeout
@@ -185,11 +191,14 @@ class PortraitStore:
         Returns:
             `{种类: 本次新下载的张数}`，已在缓存里的不计入；不允许下载时第一次尝试后即返回。
 
-        单个干员失败只累加 `failures`，不抛异常——下次抽到他时还会再试一次。
+        单个干员失败只累加 `failures`，不抛异常——下次抽到他时还会再试一次。每换一个人之前
+        先看出图：有人在出图就让路，别和抽卡抢 PRTS 那一秒一次的额度。
         """
         downloaded = {kind: 0 for kind in kinds}
         for character in characters:
             if self._stop.is_set():
+                break
+            if not assets_module.wait_until_idle(self._stop, timeout=30):
                 break
             for kind in kinds:
                 if self.available(kind, character):
@@ -219,11 +228,14 @@ class PortraitStore:
     # ---- 内部 ------------------------------------------------------------
 
     def _path(self, kind: str, char_id: str) -> Path | None:
-        """按种类与 `char_id` 拼缓存路径，`char_id` 为空时返回 `None`。"""
+        """按种类与 `char_id` 拼缓存路径，`char_id` 为空时返回 `None`。
+
+        半身像进长期素材树，精一立绘进可以随时删的那棵：十连每张都要半身像，单抽才用大图。
+        """
         if not char_id:
             return None
-        folder = self.root / kind
-        return folder / f"{char_id}.png"
+        base = self.root if kind == KIND_HALF else self.cache_root
+        return base / kind / f"{char_id}.png"
 
     def _get(self, kind: str, char_id: str, url_of) -> Image.Image | None:
         """取一张立绘：先读缓存，缺失或坏掉再下载并写回磁盘。
@@ -282,11 +294,14 @@ class PortraitStore:
     def _download(self, url: str) -> bytes | None:
         """带浏览器头、限速地取一次 URL，网络错误、HTTP 错误或空响应返回 `None` 并记一次失败。
 
-        WAF 会把请求挡成空响应，所以空响应同样算失败。
+        WAF 会把请求挡成空响应，所以空响应同样算失败。这一次出图的下载时间用完了就直接
+        返回 `None`，不再发请求——抽卡已经入账，不能为了补一张图把消息卡住。
 
         请求本身走 `core/net.py`；节流与失败计数留在这里，它们跟「这张图值不值得再试」
         有关，不属于通用网络层。
         """
+        if assets_module.expired():
+            return None
         _throttle()
         try:
             data = net_module.request_bytes(

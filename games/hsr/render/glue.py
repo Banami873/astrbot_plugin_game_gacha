@@ -107,16 +107,82 @@ def setup_renderer(rt, data_dir: Path | str) -> None:
 
         assets.STORE.configure(allow_network=allow_network, data_dir=data_dir)
         # 老版本把四类卡面都放在 `cache/hsr/` 下，升级后搬一次。
-        for kind in ("splash_site", "portrait", "lightcone_site", "lightcone_medium"):
+        for kind in ("splash_site", "portrait", "lightcone_site"):
             assets_module.migrate_tree(
                 Path(data_dir) / "cache" / "hsr" / kind, assets.STORE.assets_root / kind
             )
+        # 单抽大图从 assets/ 搬回 cache/：它只有单抽用，删掉只让下次单抽多等一会儿。
+        assets_module.migrate_tree(
+            assets.STORE.assets_root / "lightcone_medium",
+            assets.STORE.cache_root / "lightcone_medium",
+        )
         out_dir = assets_module.cache_dir(data_dir, "hsr") / "render"
         rt.renderer = Renderer(out_dir=out_dir)
     except Exception as exc:  # noqa: BLE001 —— 缺 PIL 之类的环境问题不该拖垮插件
         _log("warning", f"星铁出图组件加载失败，改用文字：{exc}")
         rt.image_enabled = False
         return
+    start_preload(rt)
+
+
+def start_preload(rt) -> None:
+    """起一轮后台预热；已经在跑就不重复起。
+
+    Args:
+        rt: 星铁运行时，取 `roster`、`rules` 与预热名单。
+
+    装载时调用一次，每次数据更新完再调一次：已下过的图会跳过，实际只下新来的。
+    """
+    if not assets.STORE.allow_network or rt.roster is None:
+        return
+    task = getattr(rt, "_preload_task", None)
+    if task is not None and not task.done():
+        return
+    rt._preload_task = asyncio.create_task(preload_art(rt))
+
+
+def stop_preload(rt) -> None:
+    """卸载插件时停掉预热：先让循环自己退出，再取消任务。
+
+    Args:
+        rt: 星铁运行时，取预热任务句柄。
+
+    线程没法强杀，`preload` 在每张图之间检查停止标志，最多再等当前这一张请求返回。
+    """
+    portraits.stop()
+    task = getattr(rt, "_preload_task", None)
+    if task is not None and not task.done():
+        task.cancel()
+
+
+async def preload_art(rt) -> None:
+    """后台把十连要用的卡面下载进素材树。
+
+    Args:
+        rt: 星铁运行时，取预热名单。
+
+    名单由 `runtime.preload_targets()` 给：当期池能出的在前，历史池按配置跟在后面。
+    失败只记日志，不抛异常，抽卡时缺的图会再试一次。
+    """
+    targets = getattr(rt, "preload_targets", None)
+    if not callable(targets):
+        return
+    characters, cones = targets()
+    if not characters and not cones:
+        return
+    started = time.monotonic()
+    try:
+        counts = await asyncio.to_thread(portraits.preload, characters, cones)
+    except Exception as exc:  # noqa: BLE001 — 预热失败不影响任何指令
+        _log("warning", f"星铁卡面预热中断：{exc}")
+        return
+    spent = time.monotonic() - started
+    _log(
+        "info",
+        f"星铁卡面预热完成：角色 {counts.get('character', 0)} 张、"
+        f"光锥 {counts.get('cone', 0)} 张、失败 {counts.get('failed', 0)} 张、"
+        f"用时 {spent:.0f} 秒（已缓存的跳过）",
+    )
 
 
 def card_items(rt, pulled) -> list[CardItem]:
@@ -156,6 +222,24 @@ def card_items(rt, pulled) -> list[CardItem]:
     return items
 
 
+def _draw(method, items):
+    """在出图线程里开一次下载预算，再调用绘制方法。
+
+    Args:
+        method: `Renderer` 上的绘制方法。
+        items: 传给它的一批卡面条目。
+
+    Returns:
+        画好的图。
+
+    预算记在当前线程上，而下载就发生在这个线程里——在事件循环那边开预算管不着出图线程。
+    """
+    from ....core import assets as core_assets
+
+    with core_assets.render_scope():
+        return method(items)
+
+
 async def render_result_image(rt, pool, pulled) -> Path | None:
     """画一张结果图。
 
@@ -182,10 +266,10 @@ async def render_result_image(rt, pool, pulled) -> Path | None:
     try:
         # 方法引用也放在 try 里：Renderer 缺某个分支时一样按「画不出来」降级。
         if len(pulled) == 1:
-            image = await asyncio.to_thread(renderer.render_single, items)
+            image = await asyncio.to_thread(_draw, renderer.render_single, items)
             prefix = "one"
         else:
-            image = await asyncio.to_thread(renderer.render_ten, items)
+            image = await asyncio.to_thread(_draw, renderer.render_ten, items)
             prefix = ("ten-cone" if pool.kind in CONE_KINDS else
                       "ten-standard" if pool.kind == "standard" else "ten")
         path = await asyncio.to_thread(renderer.save, image, prefix=prefix)

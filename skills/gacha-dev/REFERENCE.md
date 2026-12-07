@@ -68,8 +68,8 @@
 
 ## 运行期两棵树
 
-- `<plugin_data>/assets/<game_id>/`：重下要几分钟的图（方舟两套立绘、星铁卡面与光锥）
-- `<plugin_data>/cache/<game_id>/`：重下几秒的（属性图标、光锥兜底图标、出图结果）
+- `<plugin_data>/assets/<game_id>/`：十连卡上要用的图（方舟半身像、星铁角色卡面与光锥小图），装载后预热下载
+- `<plugin_data>/cache/<game_id>/`：单抽才用的大图（方舟精一立绘、星铁光锥 450px）、按需补下的图标、出图结果
 
 路径一律经 `core/assets.py` 的 `assets_dir()` / `cache_dir()` 拼，别在游戏里写 `data_dir / "cache"`。
 老布局搬迁走 `migrate_tree()`，只搬、不覆盖。

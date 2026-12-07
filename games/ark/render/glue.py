@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import asyncio
+import time
 from pathlib import Path
 
 from astrbot.api import logger
@@ -41,6 +42,24 @@ def card_item(rt, draft) -> object:
     )
 
 
+def _draw(method, items):
+    """在出图线程里开一次下载预算，再调用绘制方法。
+
+    Args:
+        method: `Renderer` 上的绘制方法。
+        items: 传给它的一批卡面条目。
+
+    Returns:
+        画好的图。
+
+    预算记在当前线程上，而下载就发生在这个线程里——在事件循环那边开预算管不着出图线程。
+    """
+    from ....core import assets as assets_module
+
+    with assets_module.render_scope():
+        return method(items)
+
+
 async def render_result_image(rt, drafts, *, single: bool) -> Path | None:
     """出一张结果图，失败时返回 `None`。
 
@@ -62,9 +81,9 @@ async def render_result_image(rt, drafts, *, single: bool) -> Path | None:
     one = single and len(items) == 1
     try:
         if one:
-            image = await asyncio.to_thread(renderer.render_single, items[0])
+            image = await asyncio.to_thread(_draw, renderer.render_single, items[0])
         else:
-            image = await asyncio.to_thread(renderer.render_ten, items)
+            image = await asyncio.to_thread(_draw, renderer.render_ten, items)
         path = await asyncio.to_thread(
             renderer.save, image, prefix="single" if one else "ten"
         )
@@ -112,6 +131,7 @@ def setup_renderer(rt, data_dir: Path) -> None:
         return
     try:
         from . import Assets, PortraitStore, Renderer
+        from .portraits import KIND_HALF
     except Exception as exc:  # noqa: BLE001 — 缺 PIL 之类的环境问题不该拖垮插件
         logger.warning(f"{_LOG} 出图组件加载失败，改用文字：{exc}")
         rt.image_enabled = False
@@ -120,38 +140,71 @@ def setup_renderer(rt, data_dir: Path) -> None:
 
     asset_root = assets_module.assets_dir(data_dir, "ark")
     out_root = assets_module.cache_dir(data_dir, "ark")
-    # 老版本把两套立绘放在 `cache/half`、`cache/art`，与出图结果混在一起。
-    for kind in ("half", "art"):
-        assets_module.migrate_tree(Path(data_dir) / "cache" / kind, asset_root / kind)
+    # 老版本把两套立绘都放在 `cache/` 下，与出图结果混在一起。
+    assets_module.migrate_tree(Path(data_dir) / "cache" / "half", asset_root / "half")
+    # 再早一版把精一立绘留在 assets/ 里；它只有单抽大图用，搬到 cache/ 去，不重下。
+    assets_module.migrate_tree(asset_root / "art", out_root / "art")
     rt.portraits = PortraitStore(
         asset_root,
+        out_root,
         allow_network=shell._cfg_bool("allow_network", True),
         quality=str(shell.config.get("image_quality") or "medium"),
     )
     rt.renderer = Renderer(Assets(), rt.portraits, out_dir=out_root / "render")
-    if rt.portraits.allow_network and rt.roster is not None:
-        # 全量预热立绘：318 人两套图，600 多次请求，跑十几分钟。
-        # 存进实例字段——`asyncio` 只持有 Task 的弱引用，不存引用会在 await 期间被 GC。
-        rt._preload_task = asyncio.create_task(preload_portraits(rt))
+    start_preload(rt)
+
+
+def start_preload(rt) -> None:
+    """起一轮后台预热；已经在跑就不重复起。
+
+    Args:
+        rt: 方舟 runtime，取 `portraits` 与预热名单。
+
+    装载时调用一次，每次数据更新完再调一次：已下过的图会跳过，实际只下新来的。
+    存进实例字段——`asyncio` 只持有 Task 的弱引用，不存引用会在 await 期间被 GC。
+    """
+    portraits = getattr(rt, "portraits", None)
+    if portraits is None or not portraits.allow_network:
+        return
+    task = getattr(rt, "_preload_task", None)
+    if task is not None and not task.done():
+        return
+    rt._preload_task = asyncio.create_task(preload_portraits(rt))
 
 
 async def preload_portraits(rt) -> None:
-    """后台把全部干员的立绘下载进缓存。
+    """后台把十连要用的立绘下载进素材树。
 
     Args:
-        rt: 方舟 runtime，取 `portraits` 与 `roster`。
+        rt: 方舟 runtime，取 `portraits`、`roster` 与预热名单。
 
-    预热失败只记日志、不抛异常，抽卡时缺的图会再试一次。318 人两套图共 600 多次请求，跑十几分钟。
+    名单由 `runtime.preload_targets()` 给：当期池能出的在前，历史池按配置跟在后面。
+    一轮跑完对没下到的补试一轮——WAF 偶尔把请求挡成空响应，一次失败不代表这张图没有。
+    失败只记日志，不抛异常，抽卡时缺的图会再试一次。
     """
     if rt.portraits is None or rt.roster is None:
         return
-    characters = list(rt.roster.characters)
+    targets = getattr(rt, "preload_targets", None)
+    ids = targets() if callable(targets) else ()
+    characters = [rt.roster.get(char_id) for char_id in ids]
+    characters = [c for c in characters if c is not None]
+    if not characters:
+        return
+    started = time.monotonic()
     try:
-        counts = await asyncio.to_thread(rt.portraits.ensure_many, characters)
+        counts = await asyncio.to_thread(
+            rt.portraits.ensure_many, characters, (KIND_HALF,)
+        )
+        if rt.portraits.failures:
+            counts_retry = await asyncio.to_thread(
+                rt.portraits.ensure_many, characters, (KIND_HALF,)
+            )
+            counts[KIND_HALF] += counts_retry.get(KIND_HALF, 0)
     except Exception as exc:  # noqa: BLE001 — 预热失败不影响任何指令
         logger.warning(f"{_LOG} 立绘预热中断：{exc}")
         return
+    spent = time.monotonic() - started
     logger.info(
-        f"{_LOG} 立绘预热完成：半身像 {counts.get('half', 0)} 张、"
-        f"精一立绘 {counts.get('art', 0)} 张（已缓存的跳过）"
+        f"{_LOG} 立绘预热完成：半身像 {counts.get(KIND_HALF, 0)} 张、"
+        f"失败 {len(rt.portraits.failures)} 张、用时 {spent:.0f} 秒（已缓存的跳过）"
     )

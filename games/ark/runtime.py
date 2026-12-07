@@ -22,6 +22,7 @@
 
 from __future__ import annotations
 
+import time
 from pathlib import Path
 from typing import AsyncIterator, Sequence
 
@@ -30,14 +31,18 @@ from astrbot.api import logger
 from ...core import assets as assets_module
 from ...core import economy
 from ...core import pity as pity_module
+from ...core import settings as settings_module
 from ...core import store as store_module
 from ... import font_fill
 from . import banners as banner_module
 from . import commands as ark_commands
 from . import debut as debut_module
+from . import engine as ark_engine
+from . import history as history_module
 from . import limited as limited_module
 from . import pools as pool_module
 from . import roster as roster_module
+from . import service as ark_service
 from .help import render_help
 from .render import glue as render_glue
 from .store import Store
@@ -331,6 +336,78 @@ class ArkRuntime:
             return ()
         return tuple(self.snapshot.active(now))
 
+    def preload_targets(self, now: int | None = None) -> tuple[str, ...]:
+        """预热用的一串干员 id：当期池能出的在前，历史池按配置跟在后面。
+
+        Args:
+            now: 当前时刻（Unix 时间戳）；不给时取本机时间。
+
+        Returns:
+            去重后的干员 id 元组；名册没装载时返回空元组。
+
+        只收「可能被抽到」的人：当期所有在开池各星级的候选；历史池在配置里开着时才把
+        「能抽的那几张」（`scope_list` 的名单或全部）也加进来，关着就只下当期。每个池按
+        6★ 到 3★ 排，玩家最在意的先就位。
+        """
+        if self.roster is None:
+            return ()
+        moment = int(time.time()) if now is None else int(now)
+        order: list[str] = []
+        seen: set[str] = set()
+        for pool in self.active_pools(moment):
+            self._collect_pool_ids(order, seen, pool, as_of=0)
+        settings = self._settings_snapshot()
+        if settings is not None and settings.history_enabled:
+            index = history_module.build(
+                self.snapshot, self.banners, moment, settings, self.game_id
+            )
+            for entry in index.entries:
+                self._collect_pool_ids(
+                    order, seen, entry.pool, as_of=entry.pool.open_time
+                )
+        return tuple(order)
+
+    def _collect_pool_ids(
+        self, order: list[str], seen: set[str], pool, *, as_of: int
+    ) -> None:
+        """把一个池各星级的候选按 6★→3★ 加进 `order`，已经在里面的跳过。
+
+        Args:
+            order: 累积的 id 顺序。
+            seen: 已经收过的 id。
+            pool: 池对象。
+            as_of: 历史池的开池时刻；当期池传 0。
+        """
+        channels = self.channel_rules.for_pool(pool)
+        if as_of and self.snapshot is not None:
+            # 中坚池上线前，后来归入中坚的老干员当时还在标准池，先还原通道再裁。
+            channels = debut_module.channels_at(channels, pool, self.snapshot)
+        pool_scope = ark_service.scope(self.limited, self.banners, pool)
+        for star in (6, 5, 4, 3):
+            for character in ark_engine.candidates(
+                self.roster,
+                pool,
+                star,
+                channels=channels,
+                scope=pool_scope,
+                as_of=as_of if self.debut is not None else 0,
+                index=self.debut,
+            ):
+                if character.char_id in seen:
+                    continue
+                seen.add(character.char_id)
+                order.append(character.char_id)
+
+    def _settings_snapshot(self):
+        """读一份配置快照；外壳没绑上（单测直接塞运行时）时返回 None。"""
+        shell = self.shell
+        if shell is None or getattr(shell, "config", None) is None:
+            return None
+        try:
+            return settings_module.Settings.of(shell)
+        except Exception:  # noqa: BLE001 — 配置写坏只该让历史池不算数
+            return None
+
     def help_text(self) -> str:
         """帮助文案。
 
@@ -449,7 +526,7 @@ class ArkRuntime:
             self._load_roster()
 
         gacha_path, char_path, banner_path = self._runtime_layer()
-        return await asyncio.to_thread(
+        summary = await asyncio.to_thread(
             refresh_module.refresh_checkpoint,
             self.data_dir,
             gacha_path,
@@ -458,6 +535,9 @@ class ArkRuntime:
             reload_data=reload_data,
             reload_discounts=self._load_discounts,
         )
+        # 新池、新干员到了：补一轮预热，缺的图不用等重启。补充是异步的，不拖住这条回报。
+        render_glue.start_preload(self)
+        return summary
 
     # ---- 外壳替身 --------------------------------------------------------
 

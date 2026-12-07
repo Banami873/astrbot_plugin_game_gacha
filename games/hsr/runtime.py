@@ -32,10 +32,12 @@ from typing import AsyncIterator, Sequence
 from astrbot.api import logger
 
 from ...core import economy
+from ...core import settings as settings_module
 from ... import font_fill
 from . import commands
 from . import engine
 from . import help as help_module
+from . import history as history_module
 from . import pools as pool_module
 from . import roster as roster_module
 from . import service as service_module
@@ -100,6 +102,8 @@ class HsrRuntime:
         # 出图状态由 `setup_renderer` 填；默认关，测试与降级路径都不依赖渲染层。
         self.image_enabled = False
         self.renderer = None
+        # 后台预热的任务句柄（asyncio 只弱引用任务，必须持强引用）。
+        self._preload_task = None
         # 奖励数值由外壳从配置注入；这里给默认值，单测可以直接用。
         self.signin_reward = economy.DEFAULT_SIGNIN_REWARD
         self.newbie_bonus = economy.DEFAULT_NEWBIE_BONUS
@@ -200,7 +204,11 @@ class HsrRuntime:
         """
         from . import refresh as refresh_module
 
-        return await refresh_module.checkpoint(self)
+        summary = await refresh_module.checkpoint(self)
+        # 新池到了：补一轮预热，缺的图不用等重启。补充是异步的，不拖住这条回报。
+        if render_glue is not None:
+            render_glue.start_preload(self)
+        return summary
 
     def active_pools(self, now: int) -> Sequence[pool_module.Pool]:
         """现在能抽的池。
@@ -212,6 +220,62 @@ class HsrRuntime:
             限时池看窗口，群星与长期开放的联动永远算在内。
         """
         return pool_module.usable_pools(self.pools, now)
+
+    def preload_targets(
+        self, now: int | None = None
+    ) -> tuple[tuple[str, ...], tuple[str, ...]]:
+        """预热用的两份 id：角色与光锥分开，当期池能出的在前。
+
+        Args:
+            now: 当前时刻（Unix 时间戳）；不给时用运行时自己的时钟。
+
+        Returns:
+            `(角色 id, 光锥 id)`，都去重；名册或规则表没装载时两份都为空。
+
+        「这池能出谁」与抽卡共用 `engine.candidates_of` 的口径。历史池在配置里开着时才把
+        能抽的那几张也加进来，关着就只下当期。
+        """
+        if self.roster is None or self.rules is None:
+            return (), ()
+        moment = self.clock() if now is None else int(now)
+        characters: list[str] = []
+        cones: list[str] = []
+        seen: set[str] = set()
+
+        def collect(pool) -> None:
+            for item_id in engine.candidates_of(pool, self.roster, self.rules):
+                if item_id in seen:
+                    continue
+                seen.add(item_id)
+                item = self.roster.get(item_id)
+                if item is None:
+                    continue
+                target = cones if isinstance(item, roster_module.LightCone) else characters
+                target.append(item_id)
+
+        for pool in self.active_pools(moment):
+            collect(pool)
+        settings = self._settings_snapshot()
+        if settings is not None and settings.history_enabled:
+            index = history_module.build(self.pools, moment, settings, self.game_id)
+            for entry in index.entries:
+                collect(entry.pool)
+        return tuple(characters), tuple(cones)
+
+    def _settings_snapshot(self):
+        """读一份配置快照；外壳没绑上（单测直接塞运行时）时返回 None。"""
+        shell = self.shell
+        if shell is None or getattr(shell, "config", None) is None:
+            return None
+        try:
+            return settings_module.Settings.of(shell)
+        except Exception:  # noqa: BLE001 — 配置写坏只该让历史池不算数
+            return None
+
+    def stop_preload(self) -> None:
+        """卸载插件时停掉卡面预热。"""
+        if render_glue is not None:
+            render_glue.stop_preload(self)
 
     def help_text(self) -> str:
         """`/抽卡帮助 星铁` 的正文。

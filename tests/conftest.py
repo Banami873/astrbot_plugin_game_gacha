@@ -319,6 +319,7 @@ def real_snapshot(pools_pkg):
 
 HEAVY_FILES = frozenset(
     {
+        "test_asset_preload.py",
         "test_smoke_init.py",
         "test_hsr_smoke.py",
         "test_render_geometry.py",

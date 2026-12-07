@@ -297,6 +297,30 @@ def _candidates(
     return [item.item_id for item in roster.cones_of(3)], []
 
 
+def candidates_of(pool: Pool, roster: Roster, rules: Rules) -> tuple[str, ...]:
+    """这一期跃迁可能出的全部 id，5★ 在前。
+
+    Args:
+        pool: 池。
+        roster: 名册。
+        rules: 规则表，取两张常驻 5★ 名录。
+
+    Returns:
+        去重后的 id 元组。抽卡的选人与预热共用这一个口径，免得两处各写一份「这池能出谁」。
+
+    群星跃迁没有 UP：5★ 就是角色与光锥两张常驻名录，4★ 全部角色与光锥，3★ 全部光锥。
+    """
+    if pool.kind == KIND_STANDARD:
+        ids = [*rules.standard5, *rules.standard_cone5]
+        ids += [item.item_id for item in (*roster.characters_of(4), *roster.cones_of(4))]
+        ids += [item.item_id for item in roster.cones_of(3)]
+        return tuple(dict.fromkeys(ids))
+    ids: list[str] = []
+    for star in (TOP_STAR, 4, 3):
+        ids.extend(_candidates(star, pool, roster, rules)[0])
+    return tuple(dict.fromkeys(ids))
+
+
 def _pick_standard(
     star: int, roster: Roster, rules: Rules, rng: RandomLike
 ) -> tuple[str, bool]:

@@ -1,10 +1,15 @@
 """插件数据目录里的两种图：长期留着的素材，和用完就能丢的中间产物。
 
-一个游戏的立绘、卡面、光锥图下载一次能用很久，重下要几分钟到十几分钟，所以放在
-`<data_dir>/assets/<game_id>/`，清缓存不会把它们删掉。出图结果、按需补下的小图标、
-离线预览图放在 `<data_dir>/cache/<game_id>/`，删掉只影响下一次出图的等待时间。
+一个游戏十连卡上要用的图下载一次能用很久，所以放在 `<data_dir>/assets/<game_id>/`，
+清缓存不会把它们删掉。只在单抽大图里用的立绘、按需补下的小图标、出图结果、离线预览图
+放在 `<data_dir>/cache/<game_id>/`——前者删掉只是下次单抽多等一会儿，后者只影响下一次
+出图的等待时间。
 
 目录名按 `game_id` 分，两个游戏互不覆盖：`assets/ark` 与 `assets/hsr` 各占一棵树。
+
+另外管两件与下载节奏有关的事，两边都要用：出图期间让后台预热让路（`render_scope` /
+`wait_until_idle`），以及给一次出图限定下载时间（`expired`）。判断「这一次出图允不允许再
+下载」只看出图那个线程，预热线程永远不受时限约束。
 
 公开：见 `__all__`。
 不做什么：不认识某款游戏的素材名，不知道上游地址；`download` 拿不到就返回 `False`，
@@ -13,6 +18,9 @@
 
 from __future__ import annotations
 
+import threading
+import time
+from contextlib import contextmanager
 from pathlib import Path
 
 from astrbot.api import logger
@@ -22,15 +30,29 @@ from . import net
 __all__ = [
     "ASSETS_DIR",
     "CACHE_DIR",
+    "RENDER_BUDGET",
     "assets_dir",
     "cache_dir",
     "download",
+    "expired",
     "migrate_tree",
+    "render_scope",
+    "rendering",
+    "wait_until_idle",
 ]
 
 ASSETS_DIR = "assets"
 CACHE_DIR = "cache"
+# 一次出图最多为下载等这么久。到点用手上已有的图，缺的走占位，剩下的下次抽到再试。
+RENDER_BUDGET = 15.0
 _LOG = "[astrbot_plugin_game_gacha]"
+
+# 正在出图的次数与等待它的条件变量。预热在两张图之间查这个数，有人出图就先歇着。
+_rendering = 0
+_idle = threading.Condition()
+# 出图那个线程自己的截止时刻。线程局部：预热的下载不该被抽卡的时限掐掉。
+_local = threading.local()
+
 
 
 def assets_dir(data_dir: Path | str, game_id: str) -> Path:
@@ -85,11 +107,13 @@ def download(
 
     先写 `<文件名>.part` 再替换，避免半截文件被下一次当成缓存命中。出图是锦上添花，
     所以这里不抛异常：调用方拿 `False` 就走降级。
+
+    在 `render_scope` 里调用时受总时限约束：时限一到直接返回 `False`，不再发请求。
     """
     dest = Path(dest)
     if dest.exists() and dest.stat().st_size > minimum:
         return True
-    if not allow_network:
+    if not allow_network or expired():
         return False
     dest.parent.mkdir(parents=True, exist_ok=True)
     try:
@@ -107,6 +131,81 @@ def download(
     except OSError:
         return False
     return True
+
+
+def rendering() -> bool:
+    """现在有没有出图在跑。
+
+    Returns:
+        有出图在跑时 `True`。
+    """
+    with _idle:
+        return _rendering > 0
+
+
+@contextmanager
+def render_scope(seconds: float = RENDER_BUDGET):
+    """一次出图的时间范围：期间预热让路，下载受总时限约束。
+
+    Args:
+        seconds: 本次出图允许为下载等多久；0 表示不再下载。
+
+    必须包在真正画图的那段代码外面。时限记在当前线程上，所以预热线程里的下载不受影响；
+    「有人出图」是进程级的，两个游戏共用一个计数。
+
+    Yields:
+        无。
+    """
+    global _rendering
+    previous = getattr(_local, "deadline", None)
+    _local.deadline = time.monotonic() + max(0.0, float(seconds))
+    with _idle:
+        _rendering += 1
+        _idle.notify_all()
+    try:
+        yield
+    finally:
+        with _idle:
+            _rendering -= 1
+            _idle.notify_all()
+        _local.deadline = previous
+
+
+def expired() -> bool:
+    """当前线程这一次出图的下载时间用完了没有。
+
+    Returns:
+        不在 `render_scope` 里、或还在时限内时 `False`。
+    """
+    deadline = getattr(_local, "deadline", None)
+    return deadline is not None and time.monotonic() >= deadline
+
+
+def wait_until_idle(stop: threading.Event | None = None, timeout: float = 5.0) -> bool:
+    """等到没有出图在跑，给预热用。
+
+    Args:
+        stop: 预热自己的停止标志；置位后立刻返回。
+        timeout: 单次最长等待秒数。
+
+    Returns:
+        `True` 表示可以继续下载；`False` 表示有人在出图、或收到停止标志。
+
+    出图通常不到一秒，所以这里只是让出一小会儿；等不到就返回 `False`，由调用方决定
+    是重试还是收尾。
+    """
+    end = time.monotonic() + max(0.0, float(timeout))
+    while True:
+        if stop is not None and stop.is_set():
+            return False
+        with _idle:
+            if _rendering == 0:
+                return True
+            remaining = end - time.monotonic()
+            if remaining <= 0:
+                return False
+            _idle.wait(min(remaining, 0.2))
+
 
 
 def migrate_tree(src: Path | str, dst: Path | str) -> int:

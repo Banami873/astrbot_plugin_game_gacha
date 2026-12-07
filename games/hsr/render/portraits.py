@@ -23,7 +23,10 @@
 from __future__ import annotations
 
 import json
+import threading
+import time
 from pathlib import Path
+from typing import Iterable
 
 from PIL import Image
 
@@ -33,6 +36,12 @@ from .layout import ART_L_DEF, ART_ROT, ART_T_DEF, ART_W_DEF
 
 SITE_ASSETS = "https://hsr.wishsimulator.app/internal/immutable/assets/"
 _MAP_DIR = assets.RES / "hsr" / "ui"
+
+# 预热两次请求之间的间隔。站点 CDN 没有像 PRTS 那样的硬限制，但也没必要连着轰。
+PRELOAD_INTERVAL = 0.1
+
+# 卸载插件时置位，让正在跑的预热自己收尾——线程没法被强杀。
+_stop = threading.Event()
 
 
 def _read(base: Path, name: str) -> dict:
@@ -76,6 +85,60 @@ def _fetch(dest: Path, url: str, minimum: int) -> bool:
         headers=assets.UA,
         allow_network=assets.STORE.allow_network,
     )
+
+
+def _card_path(cid: str) -> Path:
+    """角色卡面会落在哪：站点收录的进 `splash_site`，其余退回官方方图。"""
+    info = SPLASH_MAP.get(cid)
+    if info and info.get("file"):
+        return assets.STORE.assets_root / "splash_site" / f"{cid}.webp"
+    return assets.STORE.assets_root / "portrait" / f"{cid}.png"
+
+
+def _cone_path(cid: str) -> Path:
+    """光锥卡面会落在哪：站点收录的进 `lightcone_site`，其余退回小图标。"""
+    info = LC_MAP.get(cid)
+    if info and info.get("file"):
+        return assets.STORE.assets_root / "lightcone_site" / f"{cid}.webp"
+    return assets.STORE.cache_root / "cone_icon" / f"{cid}.png"
+
+
+def stop() -> None:
+    """叫停后台预热。卸载插件时调，循环在下一张之前退出。"""
+    _stop.set()
+
+
+def preload(characters: Iterable[str], cones: Iterable[str]) -> dict[str, int]:
+    """把十连要用的角色卡面与光锥小图下载进素材树，供装载后的后台预热。
+
+    Args:
+        characters: 角色 id，按预热名单的顺序。
+        cones: 光锥 id，按预热名单的顺序。
+
+    Returns:
+        `{"character": 新下的角色卡面数, "cone": 新下的光锥卡面数, "failed": 没下到的张数}`；
+        已在盘上的不计入。被叫停时返回已经下到的那部分。
+
+    单张失败不抛异常，下次抽到时再试。每张之前先看出图：有人在出图就让路，别和抽卡抢带宽。
+    """
+    _stop.clear()
+    counts = {"character": 0, "cone": 0, "failed": 0}
+    plan = (
+        ("character", characters, _card_path, portrait),
+        ("cone", cones, _cone_path, light_cone),
+    )
+    for kind, ids, path_of, fetch in plan:
+        for cid in ids:
+            if _stop.is_set() or not core_assets.wait_until_idle(_stop, timeout=30):
+                return counts
+            if path_of(cid).is_file():
+                continue
+            if fetch(cid) is None:
+                counts["failed"] += 1
+            else:
+                counts[kind] += 1
+            time.sleep(PRELOAD_INTERVAL)
+    return counts
 
 
 def _open(path: Path) -> Image.Image | None:
@@ -143,11 +206,13 @@ def light_cone_medium(cid: str) -> Image.Image | None:
 
     Returns:
         卡面；取不到时返回 None。
+
+    只有在单抽大图里用，所以存在 `cache/` 下，删掉只让下一次单抽多等一会儿。
     """
     cid = str(cid)
     info = LC_MAP.get(cid)
     if info and info.get("medium"):
-        dest = assets.STORE.assets_root / "lightcone_medium" / f"{cid}.webp"
+        dest = assets.STORE.cache_root / "lightcone_medium" / f"{cid}.webp"
         if _fetch(dest, SITE_ASSETS + info["medium"], 2048):
             image = _open(dest)
             if image is not None:

@@ -191,14 +191,22 @@ Settings   # of(shell) 取得快照；字段与 _conf_schema.json 的项一一�
 assets_dir(data_dir, game_id) -> Path
 cache_dir(data_dir, game_id) -> Path
 download(dest, url, *, minimum, headers, timeout, attempts, allow_network) -> bool
+expired() -> bool
 migrate_tree(src, dst) -> int
+render_scope(seconds)  # 上下文：一次出图的下载时间预算，期间预热让路
+rendering() -> bool
+wait_until_idle(stop, timeout) -> bool
 ASSETS_DIR: str
 CACHE_DIR: str
+RENDER_BUDGET: float
 ```
 
-两棵树：`<data_dir>/assets/<game_id>/` 放下载一次能用很久的图（方舟两套立绘、星铁卡面与
-光锥），`<data_dir>/cache/<game_id>/` 放随时能删的中间产物（按需补下的小图标、出图结果）。
-`migrate_tree` 只在升级时用一次，把老版本混在 `cache/` 下的图搬到 `assets/`。
+两棵树：`<data_dir>/assets/<game_id>/` 放十连卡上要用的图（方舟半身像、星铁角色卡面与
+光锥小图），`<data_dir>/cache/<game_id>/` 放随时能删的（单抽才用的大图、按需补下的图标、
+出图结果）。`migrate_tree` 只在升级时用一次，把老版本放错树的那几类图搬过来。
+
+`render_scope` 里 `expired()` 按当前线程的截止时刻判；`wait_until_idle` 给后台预热用，
+有人出图时先歇着。
 
 `download` 把一个地址的字节写进 `dest`：已有文件且大于 `minimum` 就直接返回 `True`；先写
 `<文件名>.part` 再替换，避免半截文件被下一次当成素材；请求本身交给 `core.net`。

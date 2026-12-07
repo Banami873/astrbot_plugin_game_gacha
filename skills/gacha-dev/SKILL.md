@@ -67,6 +67,7 @@ P=data/plugins/astrbot_plugin_game_gacha
 | `main.py` 的指令装饰器 | test_commands_registry、test_architecture（`initialize()` 接线） |
 | `core/session.py` 或 `dispatch_session` | test_session、test_default_prompt、test_cli |
 | `games/*/render/` | test_render_fallback、test_render_geometry、test_hsr_render |
+| `core/assets.py` 或素材预热 | test_asset_preload、test_render_fallback |
 | `games/*/refresh/` | test_refresh_ark / test_refresh_hsr（`-m heavy`） |
 | `__all__` 或 `docs/API.md` | test_api_doc |
 | 任何面向玩家的文案 | test_copy_consistency、test_release |
