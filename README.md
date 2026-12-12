@@ -169,53 +169,64 @@ commands=13 tables=15 snapshot=ok
 
 ## 配置项
 
-面板里都能改。取值写的是英文，面板上显示中文标签。
+面板里都能改。取值写的是英文，面板上显示中文标签。下面几张表由 `tools/build_conf_docs.py`
+从 `_conf_schema.json` 生成，改默认值只改那份文件，再跑一次脚本。
 
+<!-- BEGIN config:top -->
 | 键 | 默认 | 说明 |
 |---|---|---|
-| `enable_image` | 开 | 关掉后一律文字，且不装载素材、立绘与字体 |
-| `image_quality` | `medium` | 单抽立绘的尺寸：`high` 1024px / `medium` 800px / `low` 640px |
-| `signin_reward` | 10 | 每日签到抽数 |
-| `newbie_bonus` | 30 | 新人一次性抽数 |
-| `global_free` | 关 | 所有抽卡不扣抽数，优先级最高 |
-| `warehouse_page_size` | 12 | 仓库每页显示上限（1–100），两个游戏共用 |
-| `preview_limit` | 25 | `/历史卡池` 不带参数时最多列几条（1–100，建议 5–30） |
-| `category_limit` | 50 | 按「年份+类别」看历史卡池时最多列几条（1–100） |
-| `max_adjust` | 100000 | `/抽数修改` 单次加减上限（1–999999999） |
-| `check_times` | `04:00,12:00` | 每日自动检查时刻，留空则不自动检查 |
-| `allow_network` | 开 | 关掉后只用快照，不下载立绘，也不做定时检查 |
+| `enable_image` | 开 | 是否生成抽卡结果图 |
+| `image_quality` | `medium` | 单抽立绘的画质：`high` 高、`medium` 中、`low` 低 |
+| `signin_reward` | 10 | 每日签到发放抽数 |
+| `newbie_bonus` | 30 | 新人礼发放抽数 |
+| `global_free` | 关 | 所有抽卡不消耗抽数 |
+| `warehouse_page_size` | 12 | 仓库每页显示上限，两个游戏共用，1–100 之间 |
+| `preview_limit` | 25 | `/历史卡池` 不带参数时最多列几条，1–100 之间 |
+| `category_limit` | 50 | 按「年份+类别」看历史卡池时最多列几条，1–100 之间 |
+| `max_adjust` | 100000 | `/抽数修改` 单次加减上限，1–999999999 之间 |
+| `check_times` | `04:00,12:00` | 每日检查更新时刻 |
+| `allow_network` | 开 | 允许联网 |
+<!-- END config:top -->
 
 <details>
 <summary>「时效与预算」「一次多抽」「历史卡池」三组键</summary>
 
 `timeouts`（时效与预算，单位秒，契约提醒按小时）：
 
+<!-- BEGIN config:timeouts -->
 | 键 | 默认 | 说明 |
 |---|---|---|
-| `session_ttl` | 300 | 反问与菜单会话共用的有效期（5–1800），每次操作续期 |
-| `sandbox_ttl` | 600 | 沙盒临时档存活时长（15–86400），每次抽卡续期 |
-| `render_budget` | 15 | 一次出图为下载等多少秒（1–300）；超时缺的图用占位图替代，不阻塞回复 |
-| `contract_warn_hours` | 72 | 方舟契约池剩余不到这个小时数时附上失效时刻；0 表示不提醒 |
+| `session_ttl` | 300 | 会话有效时长（秒），5–1800 之间 |
+| `sandbox_ttl` | 600 | 沙盒有效时长（秒），15–86400 之间 |
+| `render_budget` | 15 | 出图等待预算（秒），1–300 之间 |
+| `contract_warn_hours` | 72 | 契约失效提醒提前量（小时），0–336 之间 |
+<!-- END config:timeouts -->
 
 `multi_pull`（一次多抽）：
 
+<!-- BEGIN config:multi_pull -->
 | 键 | 默认 | 说明 |
 |---|---|---|
-| `enabled` | 关 | 总开关：开了才认末尾的重复次数 |
-| `max` | 10 | 重复次数上限（1–100），超出整单拒绝 |
-| `text` | 开 | 开：回一条文字摘要；关：每批出一张图，末尾补汇总 |
-| `summary_limit` | 8 | 摘要里次高星逐条列几条；最高星始终全列 |
+| `enabled` | 关 | 允许一次多抽 |
+| `max` | 10 | 多抽次数上限，1–100 之间 |
+| `text` | 开 | 多抽时只回复文字摘要 |
+| `summary_limit` | 8 | 多抽摘要里次高星最多列几条，1–100 之间 |
+<!-- END config:multi_pull -->
 
 `history`（历史卡池）：
 
+<!-- BEGIN config:history -->
 | 键 | 默认 | 说明 |
 |---|---|---|
-| `enabled` | 关 | 是否开放历史卡池（只拦抽卡；`/历史卡池` 关着也能看） |
-| `free` | 关 | 历史池不扣抽数 |
-| `save` | `sandbox` | `sandbox`（自动进沙盒）/ `isolated`（隔离档）/ `shared`（同一存档） |
-| `tickets` | `separate` | 隔离档的抽数来源：`separate` 独立 / `shared` 共用 |
-| `scope_<game_id>` | `list` | `list`（只开配置的池）/ `all`；game_id 为 `ark` / `hsr` |
-| `pools_<game_id>` | 空 | 名单制下的卡池全称列表，复刻与常驻不开放 |
+| `enabled` | 关 | 开放历史卡池 |
+| `free` | 关 | 历史池不耗抽 |
+| `save` | `sandbox` | 历史池抽卡结果写入的数据库：`sandbox` 沙盒、`isolated` 隔离、`shared` 同一存档 |
+| `tickets` | `separate` | 隔离档的抽数来源：`shared` 共用、`separate` 独立 |
+| `scope_ark` | `list` | 方舟历史池开放范围：`list` 名单、`all` 全部 |
+| `pools_ark` | 空 | 方舟历史池名单 |
+| `scope_hsr` | `list` | 星铁历史池开放范围：`list` 名单、`all` 全部 |
+| `pools_hsr` | 空 | 星铁历史池名单 |
+<!-- END config:history -->
 
 </details>
 

@@ -272,6 +272,14 @@ def help_mod() -> ModuleType:
 
 
 @pytest.fixture(scope="session")
+def conf_docs_mod() -> ModuleType:
+    """`tools/build_conf_docs.py`：文档里配置表的生成器。"""
+    return load_module(
+        "gacha_under_test_conf_docs", PLUGIN_DIR / "tools" / "build_conf_docs.py"
+    )
+
+
+@pytest.fixture(scope="session")
 def selfcheck_mod() -> ModuleType:
     """`tools/selfcheck.py`。它按 `data.plugins.<插件>` 导入，与 `package_module` 同一份。"""
     return load_module("gacha_under_test_selfcheck", PLUGIN_DIR / "tools" / "selfcheck.py")
@@ -340,6 +348,7 @@ CONTRACT_FILES = frozenset(
         "test_architecture.py",
         "test_commands_registry.py",
         "test_config_spec.py",
+        "test_conf_docs.py",
         "test_game_registry.py",
         "test_help_config.py",
         "test_release.py",
