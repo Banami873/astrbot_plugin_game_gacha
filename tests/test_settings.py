@@ -181,6 +181,16 @@ def test_shadow_tickets_only_for_isolated(settings_mod):
     assert not shared.saves_to_shadow and not shared.shadow_tickets
 
 
+def test_missing_schema_key_raises(settings_mod, monkeypatch):
+    """字段指向 schema 里不存在的键时直接报错，不回落某个内置值。"""
+    monkeypatch.setitem(
+        settings_mod.Settings.FIELD_PATHS, "enable_image", "没这个键"
+    )
+    with pytest.raises(KeyError) as caught:
+        settings_mod.Settings.of(_Shell())
+    assert "没这个键" in str(caught.value)
+
+
 # ---- 元测试：schema 与代码不许脱节 ---------------------------------------
 
 
