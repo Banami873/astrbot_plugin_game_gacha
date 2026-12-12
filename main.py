@@ -31,9 +31,9 @@ from astrbot.api import AstrBotConfig, logger
 from astrbot.api.event import AstrMessageEvent, filter
 from astrbot.api.star import Context, Star, StarTools
 
-from .core import economy
 from .core import defaults as defaults_module
 from .core import sandbox as sandbox_module
+from .core.settings import Settings
 from . import cli
 from . import games as games_pkg
 from . import updater
@@ -170,73 +170,23 @@ class GameGachaPlugin(Star):
 
     # ---- 配置 ------------------------------------------------------------
 
-    def _cfg_int(self, key: str, default: int) -> int:
-        """读一个整数配置项。
-
-        Args:
-            key: 配置键名。
-            default: 键缺失或值不能转成整数时返回的值。
-
-        Returns:
-            整数配置值；转换失败时返回 `default`。
-
-        配置写坏不该让指令不可用，所以这里不抛异常。
-        """
-        try:
-            return int(self.config.get(key, default))
-        except (TypeError, ValueError):
-            return default
-
-    def _cfg_bool(self, key: str, default: bool) -> bool:
-        """读一个布尔配置项。
-
-        Args:
-            key: 配置键名。
-            default: 键缺失时的取值。
-
-        Returns:
-            True 表示开，False 表示关。字符串 `1`、`true`、`yes`、`on`（不分大小写、
-            忽略两侧空白）算开，其余字符串算关；非字符串按 `bool()` 判。
-
-        AstrBot 的配置面板可能把布尔写成字符串，这里一并认。
-        """
-        value = self.config.get(key, default)
-        if isinstance(value, str):
-            return value.strip().lower() in ("1", "true", "yes", "on")
-        return bool(value)
-
-    def _cfg_str(self, key: str, default: str = "") -> str:
-        """读一个字符串配置项。
-
-        Args:
-            key: 配置键名。
-            default: 键缺失或值为 None 时返回的串。
-
-        Returns:
-            配置值的字符串形式；空串是合法值，原样返回。
-
-        面板给了别的类型时转成字符串再用，不报错。
-        """
-        value = self.config.get(key, default)
-        return default if value is None else str(value)
-
     @property
     def signin_reward(self) -> int:
         """签到一次发的抽数。
 
         Returns:
-            抽数；配置 `signin_reward` 缺失或写坏时取 `economy.DEFAULT_SIGNIN_REWARD`。
+            抽数；配置 `signin_reward` 缺失或写坏时取 schema 里的默认值（见 `Settings`）。
         """
-        return self._cfg_int("signin_reward", economy.DEFAULT_SIGNIN_REWARD)
+        return Settings.of(self).signin_reward
 
     @property
     def newbie_bonus(self) -> int:
         """首次建档送的新人礼抽数。
 
         Returns:
-            抽数；配置 `newbie_bonus` 缺失或写坏时取 `economy.DEFAULT_NEWBIE_BONUS`。
+            抽数；配置 `newbie_bonus` 缺失或写坏时取 schema 里的默认值（见 `Settings`）。
         """
-        return self._cfg_int("newbie_bonus", economy.DEFAULT_NEWBIE_BONUS)
+        return Settings.of(self).newbie_bonus
 
     # ---- 身份与锁（跨游戏） ----------------------------------------------
 

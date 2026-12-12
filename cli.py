@@ -38,7 +38,7 @@ from . import updater
 from .core import history_view
 from .core import sandbox as sandbox_mod
 from .core import session as session_mod
-from .core import settings as settings_module
+from .core.settings import Settings
 
 # 帮助里指令名的对齐宽度下限（终端显示列数，一个汉字两列）。实际宽度按最长用法现算。
 _MIN_WIDTH = 26
@@ -243,7 +243,7 @@ def prompt_text(shell) -> str:
     available = list(labels(shell).values())
     if not available:
         return "当前没有可用游戏。"
-    ttl = settings_module.Settings.of(shell).session_ttl
+    ttl = Settings.of(shell).session_ttl
     return f"你要抽哪个？回「{'」或「'.join(available)}」（{ttl} 秒内有效）"
 
 
@@ -310,7 +310,7 @@ def begin_prompt(shell, event: AstrMessageEvent, verb: str, args) -> str:
     key = _pending_key(shell, event)
     drop_pending(shell, key)
     session_mod.drop(shell, key)
-    ttl = settings_module.Settings.of(shell).session_ttl
+    ttl = Settings.of(shell).session_ttl
     pending = PendingDefault(
         verb=verb,
         args=list(args),
@@ -756,7 +756,7 @@ async def update_command(shell, event: AstrMessageEvent):
     if not event.is_admin():
         yield event.plain_result("这条只能管理员用。")
         return
-    if not shell._cfg_bool("allow_network", True):
+    if not Settings.of(shell).allow_network:
         yield event.plain_result(
             "配置里关掉了联网（allow_network=false），没法检查更新。"
         )

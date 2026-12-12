@@ -16,6 +16,8 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
+from . import config_spec
+
 __all__ = [
     "CST",
     "DEFAULT_NEWBIE_BONUS",
@@ -33,17 +35,15 @@ __all__ = [
     "sign_in",
 ]
 
-# 与 games/ark/pools.py 的 CST 同值。刻意重复而不是互相 import：测试按文件路径独立加载模块，
-# 跨模块的相对导入在那里会失败。
+# 与 games/ark/pools.py 的 CST 同值。刻意各写一份而不是互相 import：core 不认游戏，
+# 而方舟那边也不该为了一个时区依赖经济模块。
 CST = timezone(timedelta(hours=8))
 
-# 经济参数默认值，可由 `_conf_schema.json` 的 signin_reward / newbie_bonus 覆盖。
-DEFAULT_SIGNIN_REWARD = 10
-DEFAULT_NEWBIE_BONUS = 30
-
-# 单次改次数的默认绝对值上限，与面板 `max_adjust` 的默认值一致。
-# 调用点从配置读入后显式传给 `adjust()`；这里只作纯函数的缺省参数。
-MAX_ADJUST = 100_000
+# 纯函数的缺省参数，取值来自 schema：不在这里另存一份数字，改默认值只改 `_conf_schema.json`。
+# 调用点从 `Settings` 读入后显式传入，这几个常量只给「没接外壳」的调用与单测用。
+DEFAULT_SIGNIN_REWARD = config_spec.default_of("signin_reward")
+DEFAULT_NEWBIE_BONUS = config_spec.default_of("newbie_bonus")
+MAX_ADJUST = config_spec.default_of("max_adjust")
 
 
 def local_day(moment: datetime | None = None) -> str:

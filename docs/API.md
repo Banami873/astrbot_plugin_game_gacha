@@ -76,6 +76,10 @@ User / RegisterResult / SigninResult / AdjustResult
 CST / DEFAULT_NEWBIE_BONUS / DEFAULT_SIGNIN_REWARD / MAX_ADJUST
 ```
 
+三个 `DEFAULT_*` / `MAX_ADJUST` 是纯函数的缺省参数，取值来自 `_conf_schema.json` 的
+`signin_reward` / `newbie_bonus` / `max_adjust`：带外壳的调用点从 `Settings` 取值显式传入，
+这几个常量只服务「没接外壳」的调用与单测。
+
 ## 六、core/defaults.py
 
 ```python
@@ -201,11 +205,18 @@ schema 缺失或坏掉抛 `RuntimeError`：插件本来就依赖这份文件，�
 Settings   # of(shell) 取得快照；字段与 _conf_schema.json 的项一一对应
 ```
 
-显示上限与运行旋钮共用这份快照：`warehouse_page_size`、`multi_pull.summary_limit`、
-`preview_limit`、`category_limit`、`max_adjust` 与 `timeouts` 里的四项，默认值与夹取边界见
-`docs/OPERATIONS.md`。别在各游戏里另写常量。
+**配置值只从这里读**：指令、装配、定时任务都写 `Settings.of(shell)`，别处不直读
+`shell.config`，也不自带默认值。字段名与点号键的对应关系在 `Settings.FIELD_PATHS`，
+取值、范围与全部默认值来自 `_conf_schema.json`（见上一节）。
 
-`SAVE_MODES` / `TICKET_MODES` / `SCOPES` 与若干 `DEFAULT_*`、`MAX_*` 常量也在 `__all__` 里。
+两条口径：配置值写坏（0、负数、非整数、不在 options 里的取值）回落 schema 的默认值，
+不让指令不可用；`FIELD_PATHS` 里的键在 schema 里不存在时抛 `KeyError`——那是提交时的
+错误，不兜成内置值。整数项的范围由 schema 的 `min` / `max` 给出，`settings.py` 里不再
+出现数字常量。
+
+`SAVE_MODES` / `TICKET_MODES` 取自 schema 的 `options`；`SAVE_*` / `TICKETS_*` /
+`SCOPE_*` 是代码里认的取值，`DEFAULT_*` 是 schema 的默认值；三类都由
+`tests/test_settings.py` 的元测试对着 schema 核对。
 
 ## 十四、core/assets.py — 素材目录与下载
 

@@ -61,7 +61,8 @@ def store_mod() -> ModuleType:
 
 @pytest.fixture(scope="session")
 def economy_mod() -> ModuleType:
-    return load_module("gacha_under_test_economy", PLUGIN_DIR / "core" / "economy.py")
+    """抽数经济。它在模块层读 `config_spec`，只能整包导入——路径加载没有包上下文。"""
+    return package_module("core.economy")
 
 
 @pytest.fixture()

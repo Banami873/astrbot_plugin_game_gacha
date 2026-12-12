@@ -137,12 +137,12 @@ def short_session_ttl(cli, monkeypatch, seconds: float = 0.05):
 
     面板只收整数秒，所以直接在配置读入口上替换快照，不走夹取。
     """
-    original = cli.settings_module.Settings.of
+    original = cli.Settings.of
 
     def read(shell):
         return dataclasses.replace(original(shell), session_ttl=seconds)
 
-    monkeypatch.setattr(cli.settings_module.Settings, "of", read)
+    monkeypatch.setattr(cli.Settings, "of", read)
 
 
 class TestAskAndReplay:

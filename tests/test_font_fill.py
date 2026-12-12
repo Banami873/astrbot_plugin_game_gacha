@@ -133,12 +133,7 @@ class TestSchedule:
     def _fake_rt(self, *, image=True, network=True, with_shell=True):
         class Shell:
             def __init__(self, network):
-                self.network = network
-
-            def _cfg_bool(self, key, default):
-                if key == "allow_network":
-                    return self.network
-                return default
+                self.config = {"allow_network": network}
 
         class RT:
             image_enabled = image

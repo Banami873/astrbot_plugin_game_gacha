@@ -20,16 +20,6 @@ class FakePlugin:
         self.games = games or {}
         self._refresh_task = None
 
-    def _cfg_bool(self, key, default):
-        value = self.config.get(key, default)
-        if isinstance(value, str):
-            return value.strip().lower() in ("1", "true", "yes", "on")
-        return bool(value)
-
-    def _cfg_str(self, key, default=""):
-        value = self.config.get(key, default)
-        return default if value is None else str(value)
-
 
 class FakeGame:
     def __init__(self, calls=None, error=None, with_refresh=True):

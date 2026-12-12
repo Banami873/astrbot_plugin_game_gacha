@@ -1,28 +1,36 @@
-"""历史卡池、多抽、显示上限与运行旋钮的配置面。
+"""配置读取：把 `_conf_schema.json` 翻成有类型的值。
 
-配置项都在这里读一次，两个游戏拿同一个 `Settings`——同一个键在方舟读成「沙盒」、
-在星铁读成「隔离」这种事故，光靠「记得对」是防不住的。仓库每页条数、摘要上限与运行
-旋钮同样是两游戏共用的单个值，不按 `game_id` 分。
+默认值、取值范围、下拉取值只写在 schema 里（读的那一层在 `core/config_spec.py`）。本模块
+做两件事：按字段名取出值，把写坏的值收回到合法范围。
 
-面板上这些配置收在三个 object 里（`multi_pull`、`history`、`timeouts`），所以这里先取
-整块再读字段。名单与范围仍是**按游戏**的，键写成 `history.scope_<game_id>` /
-`history.pools_<game_id>`，本模块按前缀扫出来放进两张表，因此这里不出现任何一款游戏的
-名字：加游戏只加配置项。
+**所有配置值都经 `Settings.of(shell)` 取**：指令、装配、定时任务都一样。别处不要再写
+`shell.config[...]`，也不要自带默认值——同一个键在一处读成「沙盒」、在另一处读成「隔离」
+这种事故，光靠「记得对」是防不住的。
 
-本模块只做「把配置翻成有类型的值」：不判断能不能抽、不碰存档、不拿时间。优先级（沙盒
-→ 全局免费 → 历史免费 → 按档位扣）在 `core/saves.py` 与各游戏的抽卡流程里；旋钮的秒数
-由带外壳的调用点取了传进纯函数，本模块不代替它们计时。
+两条口径：
 
-公开：见 `__all__`。不做什么：只做上面说的那一件事，别的留给调用方。
+- **配置值写坏时回落 schema 的默认值**，不让指令不可用：0 / 负数 / 非整数 / 不在 options
+  里的取值，都算「没填」。唯一例外是 `contract_warn_hours`——它的 0 是合法的「不提醒」。
+- **元数据缺失时直接报错**：字段名拼错、schema 少一项，都是提交时的错误，由
+  `config_spec` 抛 `KeyError`，这里不兜成某个内置值。
+
+`multi_pull` / `history` / `timeouts` 三块是 object，取值写成 `multi_enabled` 这种扁平字段名，
+对应关系在 `FIELD_PATHS` 里。名单与范围按游戏分开：键写成 `history.scope_<game_id>` /
+`history.pools_<game_id>`，本模块按前缀扫出来放进两张表，因此这里不出现任何一款游戏的名字。
+
+公开：见 `__all__`。不做什么：只做上面说的那两件事，不判断能不能抽、不碰存档、不拿时间。
 """
 
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass, field
-from typing import Mapping
+from typing import Any, ClassVar
 
 from astrbot.api import logger
+
+from . import config_spec
 
 # 与 `main.PLUGIN_NAME` 同值。模块不反向 import main——那会成环。
 _LOG = "[astrbot_plugin_game_gacha]"
@@ -32,28 +40,14 @@ __all__ = [
     "DEFAULT_CONTRACT_WARN_HOURS",
     "DEFAULT_MAX_ADJUST",
     "DEFAULT_MULTI_MAX",
+    "DEFAULT_NEWBIE_BONUS",
     "DEFAULT_PREVIEW_LIMIT",
     "DEFAULT_RENDER_BUDGET",
     "DEFAULT_SANDBOX_TTL",
     "DEFAULT_SESSION_TTL",
+    "DEFAULT_SIGNIN_REWARD",
     "DEFAULT_SUMMARY_LIMIT",
     "DEFAULT_WAREHOUSE_PAGE_SIZE",
-    "MAX_MAX_ADJUST",
-    "MAX_CATEGORY_LIMIT",
-    "MAX_CONTRACT_WARN_HOURS",
-    "MAX_DISPLAY_LIMIT",
-    "MAX_MULTI_MAX",
-    "MAX_PREVIEW_LIMIT",
-    "MAX_RENDER_BUDGET",
-    "MAX_SANDBOX_TTL",
-    "MAX_SESSION_TTL",
-    "MIN_CATEGORY_LIMIT",
-    "MIN_CONTRACT_WARN_HOURS",
-    "MIN_MAX_ADJUST",
-    "MIN_PREVIEW_LIMIT",
-    "MIN_RENDER_BUDGET",
-    "MIN_SANDBOX_TTL",
-    "MIN_SESSION_TTL",
     "SAVE_ISOLATED",
     "SAVE_MODES",
     "SAVE_SANDBOX",
@@ -72,42 +66,37 @@ __all__ = [
 SAVE_SANDBOX = "sandbox"
 SAVE_ISOLATED = "isolated"
 SAVE_SHARED = "shared"
-SAVE_MODES: tuple[str, ...] = (SAVE_SANDBOX, SAVE_ISOLATED, SAVE_SHARED)
+SAVE_MODES = config_spec.options_of("history.save")
 
 # 历史档的抽数从哪来。只在「隔离」档生效；同一存档永远共用。
 TICKETS_SHARED = "shared"
 TICKETS_SEPARATE = "separate"
-TICKET_MODES: tuple[str, ...] = (TICKETS_SHARED, TICKETS_SEPARATE)
+TICKET_MODES = config_spec.options_of("history.tickets")
 
+# 历史池可抽范围。两个游戏的 `scope_<id>` 共用这一组取值。
 SCOPE_LIST = "list"
 SCOPE_ALL = "all"
 SCOPES: tuple[str, ...] = (SCOPE_LIST, SCOPE_ALL)
 
-# 三块 object 型的配置，以及历史池那块里按游戏分的那两项（前缀后面就是 `game_id`）。
-MULTI_SECTION = "multi_pull"
+# 历史池那块里按游戏分的两项（前缀后面就是 `game_id`）。
 HISTORY_SECTION = "history"
-TIMEOUT_SECTION = "timeouts"
 SCOPE_PREFIX = "scope_"
 POOLS_PREFIX = "pools_"
 
-DEFAULT_MULTI_MAX = 10
-MAX_MULTI_MAX = 100
 
-# 两处显示上限：两游戏共用一个数，非法值回落默认，超上限夹到 100。
-DEFAULT_WAREHOUSE_PAGE_SIZE = 12
-DEFAULT_SUMMARY_LIMIT = 8
-MAX_DISPLAY_LIMIT = 100
-
-# 运行旋钮：都按整数读，0 / 负数 / 非整数回落默认，超界夹到边界。
-# 契约提醒的 0 例外：表示关闭，不用回落；它按小时填，其余按秒。
-DEFAULT_SESSION_TTL, MIN_SESSION_TTL, MAX_SESSION_TTL = 300, 5, 1800
-DEFAULT_SANDBOX_TTL, MIN_SANDBOX_TTL, MAX_SANDBOX_TTL = 600, 15, 86400
-DEFAULT_RENDER_BUDGET, MIN_RENDER_BUDGET, MAX_RENDER_BUDGET = 15, 1, 300
-DEFAULT_CONTRACT_WARN_HOURS = 72
-MIN_CONTRACT_WARN_HOURS, MAX_CONTRACT_WARN_HOURS = 0, 336
-DEFAULT_PREVIEW_LIMIT, MIN_PREVIEW_LIMIT, MAX_PREVIEW_LIMIT = 25, 1, 100
-DEFAULT_CATEGORY_LIMIT, MIN_CATEGORY_LIMIT, MAX_CATEGORY_LIMIT = 50, 1, 100
-DEFAULT_MAX_ADJUST, MIN_MAX_ADJUST, MAX_MAX_ADJUST = 100000, 1, 999999999
+# 单项默认值直接取 schema 的说法，本模块不再另存一份数字。
+DEFAULT_MULTI_MAX = config_spec.default_of("multi_pull.max")
+DEFAULT_WAREHOUSE_PAGE_SIZE = config_spec.default_of("warehouse_page_size")
+DEFAULT_SUMMARY_LIMIT = config_spec.default_of("multi_pull.summary_limit")
+DEFAULT_PREVIEW_LIMIT = config_spec.default_of("preview_limit")
+DEFAULT_CATEGORY_LIMIT = config_spec.default_of("category_limit")
+DEFAULT_MAX_ADJUST = config_spec.default_of("max_adjust")
+DEFAULT_SIGNIN_REWARD = config_spec.default_of("signin_reward")
+DEFAULT_NEWBIE_BONUS = config_spec.default_of("newbie_bonus")
+DEFAULT_SESSION_TTL = config_spec.default_of("timeouts.session_ttl")
+DEFAULT_SANDBOX_TTL = config_spec.default_of("timeouts.sandbox_ttl")
+DEFAULT_RENDER_BUDGET = config_spec.default_of("timeouts.render_budget")
+DEFAULT_CONTRACT_WARN_HOURS = config_spec.default_of("timeouts.contract_warn_hours")
 
 # 名单项的分隔：面板把它当字符串存时，玩家可能用逗号或换行分开。
 _LIST_SPLIT = re.compile(r"[,，\n]")
@@ -125,12 +114,22 @@ def _section(shell, key: str) -> Mapping:
     return value if isinstance(value, Mapping) else {}
 
 
-def _cfg(section, key, default=None):
-    """取配置项；块不是映射时返回默认值。"""
-    try:
-        return section.get(key, default)
-    except AttributeError:
-        return default
+def _raw(root: Mapping, path: str) -> Any:
+    """按点号路径从配置里取值。
+
+    Args:
+        root: 外壳上的配置。
+        path: 点号路径，如 `timeouts.session_ttl`。
+
+    Returns:
+        配置里写的值；路径上任何一段缺失或不是映射时返回 None（各字段回落默认）。
+    """
+    node: Any = root
+    for part in path.split("."):
+        if not isinstance(node, Mapping):
+            return None
+        node = node.get(part)
+    return node
 
 
 def _as_bool(value, default: bool) -> bool:
@@ -150,35 +149,24 @@ def _as_int(value, default: int) -> int:
         return default
 
 
-def _as_display_limit(value, default: int) -> int:
-    """显示上限夹到 1..100；0 / 负数 / 非整数都当「没填」。
-
-    与 `multi_pull.max` 的口径一致：夹到 1 会让管理员以为 0 真的生效了，不如回落默认。
-    """
-    number = _as_int(value, default)
-    if number <= 0:
-        return default
-    return min(MAX_DISPLAY_LIMIT, number)
-
-
-def _as_bounded_int(
-    value, default: int, low: int, high: int, *, zero_ok: bool = False
-) -> int:
-    """运行旋钮的整数校验：坏值回落默认，超界夹到边界。
+def _as_bounded(value, default: int, bounds: tuple[int, int] | None) -> int:
+    """整数项：坏值回落默认，超界夹到边界。
 
     Args:
         value: 面板里的值。
         default: 非法值回落的默认。
-        low: 下界。
-        high: 上界。
-        zero_ok: `low` 为 0 时是否把 0 当合法值（契约提醒用它表示关闭）。默认否，
-            此时 0 与负数一样当「没填」。
+        bounds: schema 声明的 `(min, max)`；None 表示这一项没有范围（签到与新人礼
+            就是），此时只做整数转换。
 
     Returns:
-        落在 `[low, high]` 内的整数。
+        落在 `[min, max]` 内的整数。下界为 0 时 0 是合法值（契约提醒用它表示关闭）；
+        下界为 1 时 0 与负数一样当「没填」，夹到 1 会让管理员以为 0 真的生效了。
     """
     number = _as_int(value, default)
-    if number < 0 or (number == 0 and not zero_ok):
+    if bounds is None:
+        return number
+    low, high = bounds
+    if number < 0 or (number == 0 and low > 0):
         return default
     return min(high, max(low, number))
 
@@ -187,6 +175,11 @@ def _as_enum(value, allowed: tuple[str, ...], default: str) -> str:
     """取值必须在允许集合里，否则回落默认值。"""
     text = str(value or "").strip()
     return text if text in allowed else default
+
+
+def _as_str(value, default: str) -> str:
+    """字符串项：None 回落默认，其余转成字符串（空串是合法值）。"""
+    return default if value is None else str(value)
 
 
 def _as_list(value) -> tuple[str, ...]:
@@ -198,6 +191,30 @@ def _as_list(value) -> tuple[str, ...]:
     else:
         items = []
     return tuple(item for item in items if item)
+
+
+def _read(value, path: str):
+    """按 schema 给这一项声明的类型，把配置值读成有类型的值。
+
+    Args:
+        value: 配置里写的值，可能缺失或类型不对。
+        path: 点号路径，用来向 schema 要类型、默认值与范围。
+
+    Returns:
+        布尔 / 整数 / 元组 / 枚举字符串 / 字符串之一。
+    """
+    kind = config_spec.kind_of(path)
+    default = config_spec.default_of(path)
+    if kind == "bool":
+        return _as_bool(value, default)
+    if kind == "int":
+        return _as_bounded(value, default, config_spec.bounds_of(path))
+    if kind == "list":
+        return _as_list(value)
+    options = config_spec.options_of(path)
+    if options:
+        return _as_enum(value, options, default)
+    return _as_str(value, default)
 
 
 def _per_game(
@@ -257,139 +274,119 @@ def _warn_legacy_key(old: str, new: str) -> None:
 
 @dataclass(frozen=True)
 class Settings:
-    """一次指令内的配置快照，字段与 `_conf_schema.json` 的项一一对应。
+    """一次配置快照，字段与 `_conf_schema.json` 的项一一对应。
 
     Args:
-        history_enabled: 历史池总开关。关着只拦抽卡，`/历史卡池` 仍列候选。
+        enable_image: 是否出图。
+        image_quality: 单抽立绘的画质，`high` / `medium` / `low`。
+        signin_reward: 每日签到发几抽。
+        newbie_bonus: 新人礼发几抽。
         global_free: 全局免费，任何池都不扣抽。
+        warehouse_page_size: `/仓库` 每页条数。
+        preview_limit: 历史池按年份列时每组条数。
+        category_limit: 历史池细看时最多列几条。
+        max_adjust: 单次抽数修改上限。
+        check_times: 每日检查更新的时刻，逗号分隔；留空表示不自动检查。
+        allow_network: 是否允许联网。
+        history_enabled: 历史池总开关。关着只拦抽卡，`/历史卡池` 仍列候选。
         history_free: 历史池免费。
         save: 落库档位，`SAVE_SANDBOX` / `SAVE_ISOLATED` / `SAVE_SHARED` 之一。
         tickets: 历史档抽数来源，`TICKETS_SHARED` / `TICKETS_SEPARATE` 之一；只在隔离档有意义。
         scopes: 游戏 id → `list` 或 `all`，决定历史池可抽范围。
         pools: 游戏 id → 池名列表，`scopes` 为 `list` 时用它。
         multi_enabled: 多抽开关。
-        multi_max: 一次最多的批数，夹在 1–100。
+        multi_max: 一次最多的批数。
         multi_text: 多抽是否回文字摘要。
-        warehouse_page_size: `/仓库` 每页条数，夹在 1–100。
-        multi_summary_limit: 多抽摘要里次高星最多列几条，夹在 1–100。
-        session_ttl: 反问与菜单会话共用的有效期（秒），夹在 5–1800。
-        sandbox_ttl: 沙盒有效期（秒），夹在 15–86400。
-        render_budget: 出图等待预算（秒），夹在 1–300。
-        contract_warn_hours: 方舟契约提醒提前量（小时），夹在 0–336；0 表示关闭。
-        preview_limit: 历史池按年份列时每组条数，夹在 1–100。
-        category_limit: 历史池细看时最多列几条，夹在 1–100。
-        max_adjust: 单次抽数修改上限，夹在 1–999999999。
+        multi_summary_limit: 多抽摘要里次高星最多列几条。
+        session_ttl: 反问与菜单会话共用的有效期（秒）。
+        sandbox_ttl: 沙盒有效期（秒）。
+        render_budget: 出图等待预算（秒）。
+        contract_warn_hours: 方舟契约提醒提前量（小时）；0 表示关闭。
+
+    整数项的边界与全部默认值都由 schema 给出：`FIELD_PATHS` 只说明字段名对到哪个键，
+    写坏的值回落默认、超界夹到边界，规则在 `_as_bounded` 与 `_as_enum`。
     """
 
-    history_enabled: bool = False
-    global_free: bool = False
-    history_free: bool = False
+    # 字段名 → schema 里的点号键。加一项配置 = 在 schema 里加一项 + 这里加一行。
+    FIELD_PATHS: ClassVar[Mapping[str, str]] = {
+        "enable_image": "enable_image",
+        "image_quality": "image_quality",
+        "signin_reward": "signin_reward",
+        "newbie_bonus": "newbie_bonus",
+        "global_free": "global_free",
+        "warehouse_page_size": "warehouse_page_size",
+        "preview_limit": "preview_limit",
+        "category_limit": "category_limit",
+        "max_adjust": "max_adjust",
+        "check_times": "check_times",
+        "allow_network": "allow_network",
+        "history_enabled": "history.enabled",
+        "history_free": "history.free",
+        "save": "history.save",
+        "tickets": "history.tickets",
+        "multi_enabled": "multi_pull.enabled",
+        "multi_max": "multi_pull.max",
+        "multi_text": "multi_pull.text",
+        "multi_summary_limit": "multi_pull.summary_limit",
+        "session_ttl": "timeouts.session_ttl",
+        "sandbox_ttl": "timeouts.sandbox_ttl",
+        "render_budget": "timeouts.render_budget",
+        "contract_warn_hours": "timeouts.contract_warn_hours",
+    }
+
+    enable_image: bool = config_spec.default_of("enable_image")
+    image_quality: str = config_spec.default_of("image_quality")
+    signin_reward: int = DEFAULT_SIGNIN_REWARD
+    newbie_bonus: int = DEFAULT_NEWBIE_BONUS
+    global_free: bool = config_spec.default_of("global_free")
+    warehouse_page_size: int = DEFAULT_WAREHOUSE_PAGE_SIZE
+    preview_limit: int = DEFAULT_PREVIEW_LIMIT
+    category_limit: int = DEFAULT_CATEGORY_LIMIT
+    max_adjust: int = DEFAULT_MAX_ADJUST
+    check_times: str = config_spec.default_of("check_times")
+    allow_network: bool = config_spec.default_of("allow_network")
+    history_enabled: bool = config_spec.default_of("history.enabled")
+    history_free: bool = config_spec.default_of("history.free")
     save: str = SAVE_SANDBOX
     tickets: str = TICKETS_SEPARATE
-    # 游戏 id → 「名单」/「全部」，游戏 id → 池名列表。
-    scopes: Mapping[str, str] = field(default_factory=dict)
-    pools: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
-    multi_enabled: bool = False
+    multi_enabled: bool = config_spec.default_of("multi_pull.enabled")
     multi_max: int = DEFAULT_MULTI_MAX
-    multi_text: bool = True
-    warehouse_page_size: int = DEFAULT_WAREHOUSE_PAGE_SIZE
+    multi_text: bool = config_spec.default_of("multi_pull.text")
     multi_summary_limit: int = DEFAULT_SUMMARY_LIMIT
     session_ttl: int = DEFAULT_SESSION_TTL
     sandbox_ttl: int = DEFAULT_SANDBOX_TTL
     render_budget: int = DEFAULT_RENDER_BUDGET
     contract_warn_hours: int = DEFAULT_CONTRACT_WARN_HOURS
-    preview_limit: int = DEFAULT_PREVIEW_LIMIT
-    category_limit: int = DEFAULT_CATEGORY_LIMIT
-    max_adjust: int = DEFAULT_MAX_ADJUST
+    # 游戏 id → 「名单」/「全部」，游戏 id → 池名列表。
+    scopes: Mapping[str, str] = field(default_factory=dict)
+    pools: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
 
     @classmethod
     def of(cls, shell) -> "Settings":
         """从外壳的配置里读一份快照。
 
-        缺项、类型写坏都按默认值走，不让指令不可用。
+        缺项、类型写坏都按 schema 的默认值走，不让指令不可用。
 
         Args:
             shell: 插件外壳，配置挂在 `config` 上。
 
         Returns:
-            `Settings`。`multi_pull.max`、显示上限与运行旋钮都会被夹到合法区间。
+            `Settings`。整数项与下拉项都会被收回到 schema 声明的范围里。
 
         游戏改过名时，外壳上的 `game_aliases` 把旧键搬到新键下（见 `_per_game`）。
+
+        Raises:
+            KeyError: `FIELD_PATHS` 里的键在 schema 里不存在。这是提交时的错误，
+                不回落成内置值。
         """
-        history = _section(shell, HISTORY_SECTION)
-        multi = _section(shell, MULTI_SECTION)
-        timeouts = _section(shell, TIMEOUT_SECTION)
         root = _root(shell)
-        maximum = _as_int(_cfg(multi, "max", DEFAULT_MULTI_MAX), DEFAULT_MULTI_MAX)
-        if maximum <= 0:
-            # 0 / 负数在面板里没有意义，按「没填」处理；夹到 1 会让管理员以为上限生效了。
-            maximum = DEFAULT_MULTI_MAX
-        scopes, pools = _per_game(history, getattr(shell, "game_aliases", None))
-        return cls(
-            history_enabled=_as_bool(_cfg(history, "enabled", False), False),
-            global_free=_as_bool(_cfg(root, "global_free", False), False),
-            history_free=_as_bool(_cfg(history, "free", False), False),
-            save=_as_enum(_cfg(history, "save", SAVE_SANDBOX), SAVE_MODES, SAVE_SANDBOX),
-            tickets=_as_enum(
-                _cfg(history, "tickets", TICKETS_SEPARATE), TICKET_MODES, TICKETS_SEPARATE
-            ),
-            scopes=scopes,
-            pools=pools,
-            multi_enabled=_as_bool(_cfg(multi, "enabled", False), False),
-            multi_max=min(MAX_MULTI_MAX, max(1, maximum)),
-            multi_text=_as_bool(_cfg(multi, "text", True), True),
-            warehouse_page_size=_as_display_limit(
-                _cfg(root, "warehouse_page_size", DEFAULT_WAREHOUSE_PAGE_SIZE),
-                DEFAULT_WAREHOUSE_PAGE_SIZE,
-            ),
-            multi_summary_limit=_as_display_limit(
-                _cfg(multi, "summary_limit", DEFAULT_SUMMARY_LIMIT),
-                DEFAULT_SUMMARY_LIMIT,
-            ),
-            session_ttl=_as_bounded_int(
-                _cfg(timeouts, "session_ttl", DEFAULT_SESSION_TTL),
-                DEFAULT_SESSION_TTL,
-                MIN_SESSION_TTL,
-                MAX_SESSION_TTL,
-            ),
-            sandbox_ttl=_as_bounded_int(
-                _cfg(timeouts, "sandbox_ttl", DEFAULT_SANDBOX_TTL),
-                DEFAULT_SANDBOX_TTL,
-                MIN_SANDBOX_TTL,
-                MAX_SANDBOX_TTL,
-            ),
-            render_budget=_as_bounded_int(
-                _cfg(timeouts, "render_budget", DEFAULT_RENDER_BUDGET),
-                DEFAULT_RENDER_BUDGET,
-                MIN_RENDER_BUDGET,
-                MAX_RENDER_BUDGET,
-            ),
-            contract_warn_hours=_as_bounded_int(
-                _cfg(timeouts, "contract_warn_hours", DEFAULT_CONTRACT_WARN_HOURS),
-                DEFAULT_CONTRACT_WARN_HOURS,
-                MIN_CONTRACT_WARN_HOURS,
-                MAX_CONTRACT_WARN_HOURS,
-                zero_ok=True,
-            ),
-            preview_limit=_as_bounded_int(
-                _cfg(root, "preview_limit", DEFAULT_PREVIEW_LIMIT),
-                DEFAULT_PREVIEW_LIMIT,
-                MIN_PREVIEW_LIMIT,
-                MAX_PREVIEW_LIMIT,
-            ),
-            category_limit=_as_bounded_int(
-                _cfg(root, "category_limit", DEFAULT_CATEGORY_LIMIT),
-                DEFAULT_CATEGORY_LIMIT,
-                MIN_CATEGORY_LIMIT,
-                MAX_CATEGORY_LIMIT,
-            ),
-            max_adjust=_as_bounded_int(
-                _cfg(root, "max_adjust", DEFAULT_MAX_ADJUST),
-                DEFAULT_MAX_ADJUST,
-                MIN_MAX_ADJUST,
-                MAX_MAX_ADJUST,
-            ),
+        values = {
+            name: _read(_raw(root, path), path) for name, path in cls.FIELD_PATHS.items()
+        }
+        scopes, pools = _per_game(
+            _section(shell, HISTORY_SECTION), getattr(shell, "game_aliases", None)
         )
+        return cls(scopes=scopes, pools=pools, **values)
 
     def scope_for(self, game_id: str) -> str:
         """这个游戏的历史池范围。

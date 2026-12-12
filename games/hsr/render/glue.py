@@ -91,14 +91,16 @@ def setup_renderer(rt, data_dir: Path | str) -> None:
         rt: 星铁运行时。
         data_dir: 数据目录，结果图与缓存都落在里面。
     """
+    from ....core.settings import Settings
+
     shell = rt.shell
-    cfg_bool = getattr(shell, "_cfg_bool", None)
-    if cfg_bool is None:
+    if shell is None:
         # 单测/离线工具没有外壳：默认关图，免得测试真去下载素材。
         rt.image_enabled = False
         return
-    rt.image_enabled = bool(cfg_bool("enable_image", True))
-    allow_network = bool(cfg_bool("allow_network", True))
+    settings = Settings.of(shell)
+    rt.image_enabled = settings.enable_image
+    allow_network = settings.allow_network
     if not rt.image_enabled:
         _log("info", "星铁出图已关闭，一律文字结果")
         return
@@ -256,7 +258,7 @@ async def render_result_image(rt, pool, pulled) -> Path | None:
         图片路径；出图关闭或失败时返回 None。
     """
     # 惰性取池型常量：离线出图不该为了两个字符串把 PoolBase 整条依赖链拉进来。
-    from ....core import settings as settings_module
+    from ....core.settings import Settings
     from ..pools import CONE_KINDS, KINDS
 
     renderer = getattr(rt, "renderer", None)
@@ -265,7 +267,7 @@ async def render_result_image(rt, pool, pulled) -> Path | None:
     if len(pulled) not in (1, 10) or pool.kind not in KINDS:
         return None
     items = card_items(rt, pulled)
-    budget = settings_module.Settings.of(rt.shell).render_budget
+    budget = Settings.of(getattr(rt, "shell", None)).render_budget
     try:
         # 方法引用也放在 try 里：Renderer 缺某个分支时一样按「画不出来」降级。
         if len(pulled) == 1:

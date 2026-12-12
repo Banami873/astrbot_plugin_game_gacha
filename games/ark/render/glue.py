@@ -78,11 +78,11 @@ async def render_result_image(rt, drafts, *, single: bool) -> Path | None:
     renderer = getattr(rt, "renderer", None)
     if renderer is None or not getattr(rt, "image_enabled", False):
         return None
-    from ....core import settings as settings_module
+    from ....core.settings import Settings
 
     items = [card_item(rt, draft) for draft in drafts]
     one = single and len(items) == 1
-    budget = settings_module.Settings.of(rt.shell).render_budget
+    budget = Settings.of(getattr(rt, "shell", None)).render_budget
     try:
         if one:
             image = await asyncio.to_thread(_draw, renderer.render_single, items[0], budget)
@@ -125,11 +125,14 @@ def setup_renderer(rt, data_dir: Path) -> None:
         data_dir: 插件数据目录。两套立绘长期放在它下面的 `assets/ark/`，出图结果放
             `cache/ark/render/`。
 
-    配置项在外壳上（`enable_image` / `allow_network` / `image_quality`），经 `rt.shell` 取。
+    配置项经 `Settings.of(rt.shell)` 取（`enable_image` / `allow_network` / `image_quality`）。
     出图关闭或组件加载失败时把 `rt.image_enabled` 置为 False，指令回到纯文字：素材缺失、PIL 装不上、配置写坏都不该让插件加载失败。
     """
+    from ....core.settings import Settings
+
     shell = rt.shell
-    rt.image_enabled = shell._cfg_bool("enable_image", True)
+    settings = Settings.of(shell)
+    rt.image_enabled = settings.enable_image
     if not rt.image_enabled:
         logger.info(f"{_LOG} 出图已关闭，一律文字结果")
         return
@@ -151,8 +154,8 @@ def setup_renderer(rt, data_dir: Path) -> None:
     rt.portraits = PortraitStore(
         asset_root,
         out_root,
-        allow_network=shell._cfg_bool("allow_network", True),
-        quality=str(shell.config.get("image_quality") or "medium"),
+        allow_network=settings.allow_network,
+        quality=settings.image_quality,
     )
     rt.renderer = Renderer(Assets(), rt.portraits, out_dir=out_root / "render")
     start_preload(rt)

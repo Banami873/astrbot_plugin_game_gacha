@@ -22,6 +22,8 @@ from pathlib import Path
 
 from astrbot.api import logger
 
+from .core.settings import Settings
+
 # 与 `main.PLUGIN_NAME` 同值。模块不反向 import main——那会成环。
 _LOG = "[astrbot_plugin_game_gacha]"
 
@@ -163,7 +165,7 @@ def schedule(rt) -> None:
     if not getattr(rt, "image_enabled", False):
         return
     shell = getattr(rt, "shell", None)
-    if shell is None or not shell._cfg_bool("allow_network", True):
+    if shell is None or not Settings.of(shell).allow_network:
         return
     fonts_json = getattr(rt, "FONTS_JSON", None)
     if fonts_json is None:

@@ -1,7 +1,8 @@
 """帮助文案、配置 schema、自检脚本。
 
-这三件的共同要求是「不许与代码脱节」，所以断言都对着**代码本身**写：帮助对着外壳清单
-与各游戏的动作表、schema 对着 `docs/OPERATIONS.md` 的默认值、自检对着前面两者。
+这三件的共同要求是「不许与代码脱节」：帮助对着外壳清单与各游戏的动作表，自检对着前面
+两者。schema 只查它自己的形状——键、默认值、范围与代码的对应关系在 `test_settings.py`
+与 `test_config_spec.py` 里，这里不再抄一份清单。
 
 v0.4 起帮助是**合并**的：外壳渲染通用入口，再按注册顺序贴每款游戏自己那一节。所以这里
 校验的是合并结果，而不是某一份游戏帮助。
@@ -14,51 +15,6 @@ import re
 import sqlite3
 
 import pytest
-
-# 配置项（`docs/OPERATIONS.md` 第二节）：键 → (类型, 默认值)。默认值变了要同时改那份，不许只改一边。
-# 两块 object 型的配置（一次多抽 / 历史卡池）单列在 EXPECTED_ITEMS 里，层级与面板一致。
-EXPECTED_CONFIG = {
-    "enable_image": ("bool", True),
-    "image_quality": ("string", "medium"),
-    "signin_reward": ("int", 10),
-    "newbie_bonus": ("int", 30),
-    "global_free": ("bool", False),
-    "multi_pull": ("object", None),
-    "history": ("object", None),
-    "timeouts": ("object", None),
-    "warehouse_page_size": ("int", 12),
-    "preview_limit": ("int", 25),
-    "category_limit": ("int", 50),
-    "max_adjust": ("int", 100000),
-    "check_times": ("string", "04:00,12:00"),
-    "allow_network": ("bool", True),
-}
-
-EXPECTED_ITEMS = {
-    "multi_pull": {
-        "enabled": ("bool", False),
-        "max": ("int", 10),
-        "text": ("bool", True),
-        "summary_limit": ("int", 8),
-    },
-    "timeouts": {
-        "session_ttl": ("int", 300),
-        "sandbox_ttl": ("int", 600),
-        "render_budget": ("int", 15),
-        "contract_warn_hours": ("int", 72),
-    },
-    "history": {
-        "enabled": ("bool", False),
-        "free": ("bool", False),
-        "save": ("string", "sandbox"),
-        "tickets": ("string", "separate"),
-        "scope_ark": ("string", "list"),
-        "pools_ark": ("list", []),
-        "scope_hsr": ("string", "list"),
-        "pools_hsr": ("list", []),
-    },
-}
-
 
 def _walk(schema, path=""):
     """按面板层级走一遍 schema：产出 (点号路径, 配置项)。"""
@@ -166,26 +122,6 @@ def _drain(gen):
 
 
 class TestConfigSchema:
-    def test_every_key_declared(self, schema):
-        assert set(schema) == set(EXPECTED_CONFIG)
-        for section, items in EXPECTED_ITEMS.items():
-            assert set(schema[section]["items"]) == set(items), section
-
-    def test_types_and_defaults_match_spec(self, schema):
-        for key, (kind, default) in EXPECTED_CONFIG.items():
-            entry = schema[key]
-            assert entry["type"] == kind, key
-            if kind != "object":
-                assert entry["default"] == default, key
-        for section, items in EXPECTED_ITEMS.items():
-            declared = schema[section]["items"]
-            for key, (kind, default) in items.items():
-                assert declared[key]["type"] == kind, f"{section}.{key}"
-                assert declared[key]["default"] == default, f"{section}.{key}"
-
-    def test_quality_options(self, schema):
-        assert set(schema["image_quality"]["options"]) == {"high", "medium", "low"}
-
     def test_dropdowns_are_english_values_with_chinese_labels(self, schema):
         """下拉菜单存的是英文取值，中文只出现在 labels 里，两者一一对应。"""
         seen = 0

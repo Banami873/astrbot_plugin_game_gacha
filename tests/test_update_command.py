@@ -46,12 +46,6 @@ class FakeShell:
         self.context = FakeContext()
         self._manual_refresh_task = None
 
-    def _cfg_bool(self, key: str, default: bool) -> bool:
-        value = self.config.get(key, default)
-        if isinstance(value, str):
-            return value.strip().lower() in ("1", "true", "yes", "on")
-        return bool(value)
-
 
 class FakeEvent:
     def __init__(self, text: str, admin: bool = True) -> None:

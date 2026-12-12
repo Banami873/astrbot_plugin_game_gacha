@@ -22,10 +22,10 @@ from typing import Awaitable, Callable
 
 from astrbot.api import logger
 
+from .core.settings import Settings
+
 # 与 `main.PLUGIN_NAME` 同值。模块不反向 import main——那会成环。
 _LOG = "[astrbot_plugin_game_gacha]"
-
-DEFAULT_CHECK_TIMES = "04:00,12:00"
 
 
 @dataclass(frozen=True)
@@ -223,10 +223,10 @@ def start(plugin, *, clock=None, sleep=None) -> asyncio.Task | None:
         首次检查静默失败。`allow_network=false` 或 `check_times` 为空、
         全非法时返回 None，并记一条启动日志说明原因。
     """
-    if not plugin._cfg_bool("allow_network", True):
+    if not Settings.of(plugin).allow_network:
         logger.info(f"{_LOG} allow_network=false，定时刷新不启动")
         return None
-    raw = plugin._cfg_str("check_times", DEFAULT_CHECK_TIMES)
+    raw = Settings.of(plugin).check_times
     times = parse_check_times(raw)
     if not times:
         logger.info(f"{_LOG} check_times 为空（{raw!r}），定时刷新不启动")
