@@ -338,6 +338,7 @@ CONTRACT_FILES = frozenset(
     {
         "test_architecture.py",
         "test_commands_registry.py",
+        "test_config_spec.py",
         "test_game_registry.py",
         "test_help_config.py",
         "test_release.py",

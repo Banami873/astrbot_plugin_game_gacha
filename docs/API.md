@@ -174,7 +174,28 @@ warnings_line(warnings) -> str
 HISTORY_WORD / DIVIDER / CATEGORY_LIMIT / PREVIEW_LIMIT
 ```
 
-## 十二、core/settings.py
+## 十二、core/config_spec.py — 配置元数据
+
+```python
+load() -> Mapping                 # schema 原文，只读
+entry_of(key) -> Mapping          # 某一项的原文
+default_of(key) -> Any            # 默认值；object 型的节没有
+bounds_of(key) -> tuple[int, int] | None
+options_of(key) -> tuple[str, ...]
+kind_of(key) -> str
+leaves() -> tuple[str, ...]
+SCHEMA_PATH: Path
+```
+
+`_conf_schema.json` 是配置项的真相源：默认值、`min` / `max`、`options`、面板说明都只写在
+那儿，这里读成有类型的值，给 `core/settings.py` 与文档生成器用。键是点号路径，如
+`timeouts.sandbox_ttl`；`multi_pull` 这类 object 是节，不是键。
+
+读不存在的键抛 `KeyError`，消息里带路径——拼错的键若静默返回 None，配置会安静地不生效。
+schema 缺失或坏掉抛 `RuntimeError`：插件本来就依赖这份文件，早失败比晚失败好说清楚。
+`default_of` 给 list 时返回副本，调用方改它不影响缓存。
+
+## 十三、core/settings.py
 
 ```python
 Settings   # of(shell) 取得快照；字段与 _conf_schema.json 的项一一对应
@@ -186,7 +207,7 @@ Settings   # of(shell) 取得快照；字段与 _conf_schema.json 的项一一�
 
 `SAVE_MODES` / `TICKET_MODES` / `SCOPES` 与若干 `DEFAULT_*`、`MAX_*` 常量也在 `__all__` 里。
 
-## 十三、core/assets.py — 素材目录与下载
+## 十四、core/assets.py — 素材目录与下载
 
 ```python
 assets_dir(data_dir, game_id) -> Path
@@ -214,7 +235,7 @@ RENDER_BUDGET: float
 `allow_network=False` 时不发请求，只认已有文件。拿不到、内容过短、写不进去都返回 `False`，
 不抛异常——出图是锦上添花，调用方拿到 `False` 就降级。
 
-## 十四、core/net.py — HTTP 请求
+## 十五、core/net.py — HTTP 请求
 
 ```python
 FetchError                        # RuntimeError 的子类
@@ -232,7 +253,7 @@ jsDelivr → ghproxy → GitHub raw 三级地址，主源固定 jsDelivr，因�
 `retry_status` 是值得重试的 HTTP 状态码（星铁用它对付 wiki 的 429/567），默认空表示
 HTTP 错误直接交给调用方换镜像。
 
-## 十五、app/pull.py — 抽卡顺序
+## 十六、app/pull.py — 抽卡顺序
 
 ```python
 async run(flow, event)          # 按固定顺序跑完一次抽卡，边跑边 yield
@@ -243,7 +264,7 @@ Reply      # 这次要发出去的东西：图在前、文字在后
 `flow` 是游戏侧的实现，只需提供四个方法：`prepare(event)`、`before_draw(prepared, plan)`、
 `draw(prepared, plan)`、`async reply(prepared, plan, result, auto_exited)`。
 
-## 十六、app/warehouse.py — 仓库菜单
+## 十七、app/warehouse.py — 仓库菜单
 
 ```python
 parse_args(words, spec) -> Args
@@ -259,7 +280,7 @@ Args / Page / Spec / View
 `Spec` 是游戏侧要填的那几样：`owner`、`label`、`reopen`、`default_tab`、`tab_of_word`、
 `tab_keys`、`hint`、`example`。
 
-## 十七、games/__init__.py — 注册表
+## 十八、games/__init__.py — 注册表
 
 ```python
 specs() -> tuple[GameSpec, ...]
@@ -273,7 +294,7 @@ GameSpec   # game_id / prefix / display_name / create / legacy_ids
 造运行时，某一款构造失败只记日志，不拖垮另一款。`aliases` 把各游戏自报的 `legacy_ids`
 摊平成「旧 id → 新 id」，存档与配置里存过的旧 id 靠它读得回来。
 
-## 十八、游戏运行时协议
+## 十九、游戏运行时协议
 
 两款游戏的运行时对同一个协议，分三组：
 
@@ -316,7 +337,7 @@ class HsrRuntime:
 `历史卡池`、`仓库`、`兑换`、`抽数修改`、`自选`（方舟另有 `抽卡`）。加动作只改
 `action_table()`。
 
-## 十九、出图包
+## 二十、出图包
 
 ```python
 # games/ark/render/__init__.py（9 个）
@@ -338,7 +359,7 @@ prune_images(folder, keep) -> None
 `setup_renderer(rt, data_dir)` 顺手把素材目录指到 `<data_dir>/assets/<game_id>/`、结果图
 指到 `<data_dir>/cache/<game_id>/render/`，并把老版本混在 `cache/` 下的图搬一次。
 
-## 二十、外壳的指令入口
+## 二十一、外壳的指令入口
 
 13 条 `@filter.command`，全部定义在 `main.py`：
 
