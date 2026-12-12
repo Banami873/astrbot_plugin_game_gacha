@@ -62,8 +62,12 @@
 - 改选池或概率语义时同步三处：代码 docstring、帮助文案、`docs/RULES.md` 对应那一行。
 - 历史卡池「查看」与「抽卡」分家：`/历史卡池` 关了总开关也照列全部候选池并标注可否抽，
   `history.enabled` 只拦抽卡，关闭时不显示名单校验行。
-- 两处显示上限共用 `core/settings.py` 的快照（`warehouse_page_size` 12、`multi_pull.summary_limit` 8），
-  夹到 1–100，非法回落默认，别在游戏里另写常量。
+- **配置项的真相源是 `_conf_schema.json`**：默认值、`min` / `max`、`options` / `labels`、面板说明
+  都只写在那里。要默认值时用 `core/config_spec.py` 的 `default_of(键)`，不许在调用点写字面量；
+  配置值一律经 `Settings.of(shell)` 取，不许直读 `shell.config`（`tests/test_settings.py` 的
+  元测试扫源码）。改一项配置 = 改 schema + 跑 `tools/build_conf_docs.py`。
+- 两处显示上限共用同一份快照（`warehouse_page_size`、`multi_pull.summary_limit`），越界夹取与
+  坏值回落由 schema 的 `min` / `max` 加 `core/settings.py` 的 `_as_bounded` 决定，别在游戏里另写常量。
 - 面板取值写英文，中文只写在 `labels` 里：`options` 就是存进配置文件的值。
 
 ## 运行期两棵树
@@ -163,6 +167,8 @@ def pytest_collection_modifyitems(config, items):
 别再建回来。
 
 规则改了先改 `RULES.md` 那一行，再改代码；只改代码不改规则，下一轮就有人照旧数字用错。
+配置项反过来：先改 `_conf_schema.json`，再跑 `tools/build_conf_docs.py` 更新 README 与
+`docs/OPERATIONS.md` 里的表；表内是生成物，别手改。
 `docs/CONTEXT/` 的四份术语表是写中文的依据（水位、保底、历史、落库这些词的口径）。
 
 ### 面向用户的文字

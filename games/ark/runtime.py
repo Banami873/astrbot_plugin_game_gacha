@@ -412,10 +412,13 @@ class ArkRuntime:
         """帮助文案。
 
         Returns:
-            帮助正文，含签到与新人礼的数值。
+            帮助正文，含签到、新人礼与沙盒时长的当前值。
         """
+        settings = settings_module.Settings.of(getattr(self, "shell", None))
         return render_help(
-            signin_reward=self.signin_reward, newbie_bonus=self.newbie_bonus
+            signin_reward=self.signin_reward,
+            newbie_bonus=self.newbie_bonus,
+            sandbox_ttl=settings.sandbox_ttl,
         )
 
     async def pull(self, game, event, times: int, args=None) -> AsyncIterator:

@@ -13,6 +13,8 @@ from __future__ import annotations
 import unicodedata
 from dataclasses import dataclass
 
+from ...core.settings import DEFAULT_NEWBIE_BONUS, DEFAULT_SANDBOX_TTL, DEFAULT_SIGNIN_REWARD
+
 # 帮助里动作名的对齐宽度（按终端显示列数算，一个汉字两列）。
 _NAME_WIDTH = 30
 
@@ -67,7 +69,24 @@ def _pad(text: str, width: int | None = None) -> str:
     return text + " " * max(1, (width or _usage_width()) - _width(text))
 
 
-def render_help(*, signin_reward: int = 10, newbie_bonus: int = 30) -> str:
+def _duration(seconds: int) -> str:
+    """把秒数说成人话：整分钟说分钟，其余说秒。
+
+    Args:
+        seconds: 秒数。
+
+    Returns:
+        形如「10 分钟」或「90 秒」。
+    """
+    return f"{seconds // 60} 分钟" if seconds % 60 == 0 else f"{seconds} 秒"
+
+
+def render_help(
+    *,
+    signin_reward: int = DEFAULT_SIGNIN_REWARD,
+    newbie_bonus: int = DEFAULT_NEWBIE_BONUS,
+    sandbox_ttl: int = DEFAULT_SANDBOX_TTL,
+) -> str:
     """方舟这一节帮助：动作、怎么指定池、自选池、兑换与仓库。
 
     `signin_reward` / `newbie_bonus` 仍接收，因为运行时按协议原样传进来；奖励数值现在出现在
@@ -76,6 +95,7 @@ def render_help(*, signin_reward: int = 10, newbie_bonus: int = 30) -> str:
     Args:
         signin_reward: 每日签到抽数。
         newbie_bonus: 新人礼抽数。
+        sandbox_ttl: 沙盒多久没抽自动退出（秒），随配置项 `sandbox_ttl` 变。
 
     Returns:
         帮助正文。
@@ -102,7 +122,7 @@ def render_help(*, signin_reward: int = 10, newbie_bonus: int = 30) -> str:
         "  只给可抽的池标「可抽」，管理员开放后才能抽",
         "· 只收限定 / 联动 / 初次单UP，复刻与常驻不开；池名写全称",
         "· 抽法：/十连 方舟 历史 <池名>；同名多期加档期，如 归溟幽灵鲨@2022-11-01",
-        "· 发 /沙盒 开 进试抽模式：历史池与当期池都不扣主档抽数，10 分钟没抽自动退出",
+        f"· 发 /沙盒 开 进试抽模式：历史池与当期池都不扣主档抽数，{_duration(sandbox_ttl)}没抽自动退出",
         "· 结果落哪本账由管理员定：沙盒不入库 / 隔离档单开 / 与现行池同档",
         "",
         "■ 契约兑换（/兑换 方舟 …）",

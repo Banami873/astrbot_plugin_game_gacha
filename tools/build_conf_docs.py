@@ -136,7 +136,7 @@ def _readme_text(entry: dict) -> str:
 def _rows(
     keys: list[str], entries: dict, *, doc: str, with_range: bool = False
 ) -> list[list[str]]:
-    """按文档类型拼出每一行的单元格。"""
+    """按文档类型写出每一行的单元格。"""
     rows: list[str] = []
     for key in keys:
         entry = entries[key]
@@ -152,7 +152,7 @@ def _rows(
 
 
 def _table(header: list[str], rows: list[list[str]]) -> str:
-    """拼一张 markdown 表。表头与每行的列数由调用方对齐。"""
+    """拼一张 markdown 表。表头与每行的列数由调用方保持一致。"""
     lines = ["| " + " | ".join(header) + " |", "|" + "---|" * len(header)]
     for row in rows:
         lines.append("| " + " | ".join(row) + " |")

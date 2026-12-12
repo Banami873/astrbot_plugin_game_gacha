@@ -283,8 +283,11 @@ class HsrRuntime:
         Returns:
             帮助文本。
         """
+        settings = settings_module.Settings.of(getattr(self, "shell", None))
         return help_module.render_help(
-            signin_reward=self.signin_reward, newbie_bonus=self.newbie_bonus
+            signin_reward=self.signin_reward,
+            newbie_bonus=self.newbie_bonus,
+            sandbox_ttl=settings.sandbox_ttl,
         )
 
     # ---- 动作表（`run` 的唯一真相源） ------------------------------------

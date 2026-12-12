@@ -150,7 +150,7 @@
 
 可出范围是 `six_range` / `five_range` 一等字段，不放进 UP 名单充当份额 0。选中者总份额
 等于人数乘每人份额，剩余由范围内其余人均分；范围外该星级不出，4★ / 3★ 不受限。
-提交即锁定，名额必须正好；预览 5 分钟，会话 TTL 300 秒。
+提交即锁定，名额必须正好；预览 5 分钟，会话时长取 `session_ttl`。
 
 实现：`games/ark/choice.py` / `games/ark/engine.py` / `resources/ark/pool_rules.json`
 
@@ -201,22 +201,25 @@
 | 领取条件 | 一次性，不额外扣抽数；历史池里程碑独立 |
 
 官方另一种玩法把本期 UP 也选进星缘，UP 占 62.5%，本项目不支持。星缘设置不消耗资源，
-会话 TTL 300 秒，设完即关。
+会话时长取 `session_ttl`，设完即关。
 
 实现：`games/hsr/service.py` / `games/hsr/store.py` / `games/hsr/engine.py`
 
 ## 七、库存与经济
 
+抽数、上限与时长都是配置项：表里写键名的地方，默认值与区间见 `_conf_schema.json`
+或配置面板。
+
 | 项 | 数字或算法 |
 |---|---|
-| 签到 | 每日一次，奖励 10 抽；同日再签不加 |
-| 新人礼 | 一次性 30 抽，首次交互时发放 |
-| 自动检查时刻 | `04:00,12:00`，本机本地时间 |
-| 抽数修改 | 管理员可用，整数，绝对值不超过 `max_adjust`（默认 100000，可在配置面板改）；扣到负数按 0；可带「历史」作用域 |
-| 多抽次数 | `N` 限 1 到 `max`，默认 `max = 10`；`N` 次十连共 `10 × N` 抽 |
-| 显示上限 | `multi_pull.max`、`summary_limit`、`warehouse_page_size`、`preview_limit`、`category_limit` 夹到 1–100，非法值回落 10 / 8 / 12 / 25 / 50 |
-| 会话 TTL | `session_ttl` 默认 300 秒，反问与菜单会话共用，可在配置面板改 |
-| 沙盒 | 状态键 `(uid, platform)`，临时档键 `(uid, platform, game_id)`，TTL `sandbox_ttl` 默认 600 秒、可在配置面板改，退出删档 |
+| 签到 | 每日一次，奖励 `signin_reward` 抽；同日再签不加 |
+| 新人礼 | 一次性 `newbie_bonus` 抽，首次交互时发放 |
+| 自动检查时刻 | `check_times`，本机本地时间 |
+| 抽数修改 | 管理员可用，整数，绝对值不超过 `max_adjust`（可在配置面板改）；扣到负数按 0；可带「历史」作用域 |
+| 多抽次数 | `N` 限 1 到 `multi_pull.max`；`N` 次十连共 `10 × N` 抽 |
+| 显示上限 | `multi_pull.max`、`multi_pull.summary_limit`、`warehouse_page_size`、`preview_limit`、`category_limit`；越界夹取与坏值回落的规则在 `core/settings.py` |
+| 会话 TTL | `session_ttl`，反问与菜单会话共用，可在配置面板改 |
+| 沙盒 | 状态键 `(uid, platform)`，临时档键 `(uid, platform, game_id)`，TTL `sandbox_ttl`（可在配置面板改），退出删档 |
 | 沙盒写入 | 抽数、水位、契约、井、仓库都写临时档，不碰主档 |
 | 沙盒与当期池 | 配置自动开的沙盒抽当期池会先退出；显式 `/沙盒` 抽当期池仍留在沙盒 |
 | 历史档 | 同一存档加后缀 `#history`，同一张库，不改表结构 |

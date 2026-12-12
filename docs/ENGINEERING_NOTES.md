@@ -7,7 +7,7 @@
 
 ## 自动刷新（v0.3.1）
 
-外壳每天在 `check_times`（默认 `04:00,12:00`）逐游戏调 `refresh()`。抓取与热重载的实现：
+外壳每天在 `check_times` 指定的时刻逐游戏调 `refresh()`。抓取与热重载的实现：
 `games/ark/refresh/`（ETag 快查 + PRTS 修订时间戳 + limits 重算）、
 `games/hsr/refresh/`（全量即检查 + 站点 JS 哈希体检）。
 

@@ -241,7 +241,7 @@ def _sources(plugin_dir: Path):
 
 
 def test_config_is_read_only_through_settings(plugin_dir: Path):
-    """除元数据层与 `Settings` 自己，代码里不许直读外壳配置，也不许用旧的三件套。"""
+    """除元数据层与 `Settings` 自己，代码里不许直读外壳配置，也不许用旧的三个读取方法。"""
     offenders = []
     for path in _sources(plugin_dir):
         rel = path.relative_to(plugin_dir).as_posix()
