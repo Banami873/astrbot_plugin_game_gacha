@@ -14,6 +14,7 @@ import re
 from pathlib import Path
 
 import pytest
+import yaml
 
 
 @pytest.fixture(scope="module")
@@ -35,7 +36,7 @@ def test_version_matches_everywhere(pkg, plugin_dir: Path, readme: str):
     assert re.fullmatch(r"\d+\.\d+\.\d+", version), version
 
     meta = (plugin_dir / "metadata.yaml").read_text(encoding="utf-8")
-    found = re.search(r"^version:\s*v?([\d.]+)", meta, re.MULTILINE)
+    found = re.search(r'^version:\s*"?v?([\d.]+)', meta, re.MULTILINE)
     assert found and found.group(1) == version
 
     assert f"version-v{version}" in readme, "README 首屏 version 徽章的版本号不一致"
@@ -69,3 +70,45 @@ RETIRED: tuple[str, ...] = (
 def test_retired_names_stay_retired(pkg):
     """19 条旧名都不许再注册回来。"""
     assert not (set(RETIRED) & set(pkg("help").command_names()))
+
+
+# 插件市场认的分类 ID，见市场 JSON 规范第 4.1 节。
+MARKET_CATEGORIES = {
+    "utility", "ai_context", "entertainment", "game", "media",
+    "productivity", "integration", "platform_adapter", "provider_adapter", "other",
+}
+
+# 出图要靠的第三方库。缺 Pillow 出不了图，缺 numpy 只是光效走慢路径。
+RENDER_DEPENDENCIES = ("pillow", "numpy")
+
+
+def test_metadata_is_market_ready(plugin_dir: Path):
+    """`metadata.yaml` 要满足市场登记：必填四项在、版本是字符串、分类与版本范围合法。
+
+    市场按 `author/name` 认插件身份、按 `version` 判更新，两者上架后都不能再改。
+    版本号要写成字符串：这个文件里还有 `>=4.5` 这类值，统一加引号，省得以后再出一遍。
+    """
+    raw = (plugin_dir / "metadata.yaml").read_text(encoding="utf-8")
+    meta = yaml.safe_load(raw)
+
+    for key in ("name", "author", "version", "desc"):
+        assert isinstance(meta.get(key), str) and meta[key].strip(), f"metadata 缺 {key}"
+    assert meta["name"].startswith("astrbot_plugin_"), meta["name"]
+    assert re.fullmatch(r"\d+\.\d+\.\d+", meta["version"]), "版本号写语义化版本，不带 v 前缀"
+    assert meta["repo"].startswith("https://github.com/"), "市场只认 GitHub 仓库地址"
+    assert meta.get("category") in MARKET_CATEGORIES, meta.get("category")
+    assert meta.get("astrbot_version"), "要声明 astrbot_version，低于它的版本装不上"
+    assert isinstance(meta.get("tags"), list) and meta["tags"], "tags 用市场搜索，别留空"
+
+
+def test_requirements_cover_the_render_dependencies(plugin_dir: Path):
+    """出图依赖写进 `requirements.txt`，市场安装时 AstrBot 才会用 pip 装。"""
+    path = plugin_dir / "requirements.txt"
+    assert path.is_file(), "市场安装靠 requirements.txt 装依赖，缺了用户得自己装"
+    names = {
+        re.split(r"[<>=!~\[ ]", line, maxsplit=1)[0].strip().lower()
+        for line in path.read_text(encoding="utf-8").splitlines()
+        if line.strip() and not line.strip().startswith("#")
+    }
+    missing = [name for name in RENDER_DEPENDENCIES if name not in names]
+    assert not missing, f"requirements.txt 缺 {missing}"

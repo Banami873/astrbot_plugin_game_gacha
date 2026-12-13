@@ -2,7 +2,7 @@
 
 > 一个 AstrBot  **抽卡模拟器** 插件。目前支持 **《明日方舟》与《崩坏：星穹铁道》** ：抽卡概率、水位、保底按官方公告逐条实现，支持 **签到领抽、批量抽卡、抽卡记录存档、沙盒模式、历史卡池、绘制仿真结果图**
 
-[![version](https://img.shields.io/badge/version-v1.0.0-blue)](https://github.com/Banami873/astrbot_plugin_game_gacha/releases)
+[![version](https://img.shields.io/badge/version-v1.1.0-blue)](https://github.com/Banami873/astrbot_plugin_game_gacha/releases)
 [![license](https://img.shields.io/badge/license-AGPL--3.0-green)](LICENSE)
 [![AstrBot](https://img.shields.io/badge/AstrBot-4.5%2B-purple)](https://github.com/AstrBotDevs/AstrBot)
 
@@ -44,7 +44,11 @@
 
 ## 📦 安装
 
-需要 **AstrBot 4.5 及以上**。Python 侧需要 **Pillow**（出图用；不装也能跑，关掉「是否生成抽卡结果图」即退回文字），**numpy** 建议一并装上：星铁的结果图用到它，缺了退回文字。
+需要 **AstrBot 4.5 及以上**。Python 侧依赖 Pillow 与 numpy，写在 `requirements.txt` 里。
+
+**从插件市场安装（推荐）**：AstrBot 面板「插件」页 → 插件市场 → 搜「抽卡模拟器」，装上后启用。依赖由 AstrBot 自动装好。
+
+**手动安装**：
 
 1. 把插件放进 AstrBot 的插件目录：
 
@@ -55,13 +59,13 @@
 
    Windows PowerShell 同样是这两条，`cd` 换成自己的 AstrBot 路径，路径含空格要加引号。
 
-2. 回到 AstrBot 根目录，用它的解释器补依赖（自带的 venv 一般已有 Pillow）：
+2. 回到 AstrBot 根目录，用它的解释器补依赖：
 
    ```bash
    # Windows
-   .venv/Scripts/python.exe -m pip install Pillow numpy
+   .venv/Scripts/python.exe -m pip install -r data/plugins/astrbot_plugin_game_gacha/requirements.txt
    # Linux / macOS
-   .venv/bin/python -m pip install Pillow numpy
+   .venv/bin/python -m pip install -r data/plugins/astrbot_plugin_game_gacha/requirements.txt
    ```
 
 3. 在 AstrBot 面板「插件」里找到它并启用（若未找到则重启 Astrbot 再次查看）。
@@ -122,6 +126,7 @@
 
 面板里都能改。取值写的是英文，面板上显示中文标签。
 
+<!-- BEGIN config:top -->
 | 键 | 默认 | 说明 |
 |---|---|---|
 | `enable_image` | 开 | 是否生成抽卡结果图 |
@@ -136,27 +141,33 @@
 | `max_adjust` | 100000 | `/抽数修改` 单次加减上限，1–999999999 之间 |
 | `check_times` | `04:00,12:00` | 每日检查更新时刻 |
 | `allow_network` | 开 | 允许联网 |
+<!-- END config:top -->
 
 **`timeouts`（时效与预算）**：
 
+<!-- BEGIN config:timeouts -->
 | 键 | 默认 | 说明 |
 |---|---|---|
 | `session_ttl` | 300 | 会话有效时长（秒），5–1800 之间 |
 | `sandbox_ttl` | 600 | 沙盒有效时长（秒），15–86400 之间 |
 | `render_budget` | 15 | 出图等待预算（秒），1–300 之间 |
 | `contract_warn_hours` | 72 | 契约失效提醒提前量（小时），0–336 之间 |
+<!-- END config:timeouts -->
 
 **`multi_pull`（一次多抽）**：
 
+<!-- BEGIN config:multi_pull -->
 | 键 | 默认 | 说明 |
 |---|---|---|
 | `enabled` | 关 | 允许一次多抽 |
 | `max` | 10 | 多抽次数上限，1–100 之间 |
 | `text` | 开 | 多抽时只回复文字摘要 |
 | `summary_limit` | 8 | 多抽摘要里次高星列出的条数上限，1–100 之间 |
+<!-- END config:multi_pull -->
 
 **`history`（历史卡池）**：
 
+<!-- BEGIN config:history -->
 | 键 | 默认 | 说明 |
 |---|---|---|
 | `enabled` | 关 | 开放历史卡池 |
@@ -167,8 +178,7 @@
 | `pools_ark` | 空 | 方舟历史池名单 |
 | `scope_hsr` | `list` | 星铁历史池开放范围：`list` 名单、`all` 全部 |
 | `pools_hsr` | 空 | 星铁历史池名单 |
-
-</details>
+<!-- END config:history -->
 
 ## 📁 项目结构
 
