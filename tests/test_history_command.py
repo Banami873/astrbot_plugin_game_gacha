@@ -22,12 +22,13 @@ PLATFORM = "qq_official"
 
 
 class StubEvent:
-    def __init__(self, message: str = ""):
+    def __init__(self, message: str = "", admin: bool = False):
         self.sender_id = UID
         self.platform = PLATFORM
         self.message_str = message
         self.stopped = False
         self.llm_allowed = True
+        self.admin = admin
 
     def get_sender_id(self) -> str:
         return self.sender_id
@@ -36,7 +37,7 @@ class StubEvent:
         return self.platform
 
     def is_admin(self) -> bool:
-        return False
+        return self.admin
 
     def get_messages(self) -> list:
         return []
@@ -134,9 +135,9 @@ def _dispatch(plugin, pkg, message: str) -> str:
     return "\n".join(asyncio.run(collect()))
 
 
-def _sandbox_cmd(plugin, pkg, message: str = "/沙盒") -> str:
+def _sandbox_cmd(plugin, pkg, message: str = "/沙盒", admin: bool = False) -> str:
     """走独立的 `/沙盒` 指令（全局开关，与游戏无关）。"""
-    event = StubEvent(message)
+    event = StubEvent(message, admin=admin)
 
     async def collect() -> list[str]:
         return [chunk async for chunk in pkg("cli").sandbox_command(plugin, event)]
@@ -371,6 +372,45 @@ class TestSandbox:
         assert sandbox.active(opened, key, now=now + sandbox.TTL_SECONDS + 1) is False
         assert sandbox.remaining(opened, key, now=now) <= sandbox.TTL_SECONDS
         sandbox.drop(opened, key)
+
+    def test_admin_only_refuses_plain_member(self, make_plugin, pkg):
+        """权限配成「管理员」：普通成员裸发与显式「开」都进不去。"""
+        plugin = make_plugin(sandbox_access="admin")
+        sandbox = pkg("core.sandbox")
+        key = (UID, PLATFORM)
+        sandbox.drop(plugin, key)
+
+        assert "只能管理员用" in _sandbox_cmd(plugin, pkg)
+        assert sandbox.active(plugin, key) is False
+        assert "只能管理员用" in _sandbox_cmd(plugin, pkg, "/沙盒 开")
+        assert sandbox.active(plugin, key) is False
+
+    def test_admin_only_lets_admin_enter(self, make_plugin, pkg):
+        """管理员不受这一项限制：显式进得去，裸发切换也照常退出。"""
+        plugin = make_plugin(sandbox_access="admin")
+        sandbox = pkg("core.sandbox")
+        key = (UID, PLATFORM)
+        sandbox.drop(plugin, key)
+
+        assert "已进入沙盒" in _sandbox_cmd(plugin, pkg, "/沙盒 开", admin=True)
+        assert sandbox.active(plugin, key) is True
+        assert "已退出沙盒" in _sandbox_cmd(plugin, pkg, admin=True)
+        assert sandbox.active(plugin, key) is False
+
+    def test_admin_only_still_allows_leaving_and_status(self, make_plugin, pkg):
+        """权限收紧后，普通成员手上开着的沙盒要能查、能退，不能只能等它到期。"""
+        plugin = make_plugin(sandbox_access="admin")
+        sandbox = pkg("core.sandbox")
+        key = (UID, PLATFORM)
+        sandbox.enter(plugin, key, explicit=True)
+
+        assert "已开启" in _sandbox_cmd(plugin, pkg, "/沙盒 状态")
+        assert "已退出沙盒" in _sandbox_cmd(plugin, pkg)
+        assert sandbox.active(plugin, key) is False
+
+        sandbox.enter(plugin, key, explicit=True)
+        assert "已退出沙盒" in _sandbox_cmd(plugin, pkg, "/沙盒 关")
+        assert sandbox.active(plugin, key) is False
 
     def test_history_page_no_longer_takes_sandbox_word(self, opened):
         """开关已独立成 /沙盒：历史卡池不再吞「沙盒」这个词。"""

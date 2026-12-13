@@ -42,6 +42,20 @@
     "default": false,
     "hint": "优先级最高：开了之后当前池与历史池都不需要花费抽数。"
   },
+  "sandbox_access": {
+    "description": "沙盒命令的使用权限",
+    "type": "string",
+    "default": "everyone",
+    "options": [
+      "everyone",
+      "admin"
+    ],
+    "labels": [
+      "所有人",
+      "管理员"
+    ],
+    "hint": "「所有人」：任何成员都能发 /沙盒 进出试抽。\n「管理员」：只有管理员能进沙盒，普通成员会被拒绝；已经开着的沙盒仍可退出，不会一直占着临时档。"
+  },
   "warehouse_page_size": {
     "description": "仓库每页显示上限，两个游戏共用",
     "type": "int",

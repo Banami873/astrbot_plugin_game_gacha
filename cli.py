@@ -792,6 +792,13 @@ async def update_command(shell, event: AstrMessageEvent):
 
 # ---- 沙盒 ----------------------------------------------------------------
 
+# `/沙盒` 的参数词。显式进入要过权限（`sandbox_access`），退出与查状态不用：
+# 权限改成「管理员」之后，普通成员手上那个沙盒还开着的，得能自己退出去。
+_SANDBOX_STATUS_WORDS = ("状态", "查询", "?")
+_SANDBOX_OPEN_WORDS = ("开", "进入", "开启", "on")
+_SANDBOX_CLOSE_WORDS = ("关", "退出", "关闭", "off")
+_SANDBOX_DENIED = "这条只能管理员用。"
+
 
 async def sandbox_command(shell, event: AstrMessageEvent):
     """`/沙盒`：全局开关，不分游戏。裸发切换，带「开/关/状态」显式指定。
@@ -801,17 +808,20 @@ async def sandbox_command(shell, event: AstrMessageEvent):
         event: AstrBot 消息事件，第二个词可取 `开` / `关` / `状态`。
 
     Returns:
-        异步生成器，产出一条沙盒状态。
+        异步生成器，产出一条沙盒状态；权限配成「管理员」且发指令的不是管理员时，
+        进入的请求产出一条拒绝说明。
 
     显式沙盒里抽历史池与当期池都不扣主档抽数，水位/契约/仓库写进临时档，
     跨指令累加，退出即焚。配置档位自动开的隐性沙盒抽当期池会自动退出。
+    **退出与查状态不受权限拦**：否则普通成员手上开着的沙盒只能等它到期。
     """
     key = shell._identity(event)
     sandbox_mod.reap(shell)
     text = (getattr(event, "message_str", "") or "").strip().split()
     word = text[1] if len(text) > 1 else ""
+    settings = Settings.of(shell)
 
-    if word in ("状态", "查询", "?"):
+    if word in _SANDBOX_STATUS_WORDS:
         active = sandbox_mod.active(shell, key)
         state = "已开启" if active else "未开启"
         left = sandbox_mod.remaining(shell, key)
@@ -819,15 +829,26 @@ async def sandbox_command(shell, event: AstrMessageEvent):
         yield event.plain_result(f"沙盒：{state}{tail}。\n{history_view.render_sandbox_state(active)}")
         return
 
-    if word in ("开", "进入", "开启", "on"):
+    if word in _SANDBOX_OPEN_WORDS:
+        if settings.sandbox_admin_only and not event.is_admin():
+            yield event.plain_result(_SANDBOX_DENIED)
+            return
         entered = True
         # 已开着也调用一次：配置自动开的隐性状态会被显式指令升级为显式。
         sandbox_mod.enter(shell, key, explicit=True)
-    elif word in ("关", "退出", "关闭", "off"):
+    elif word in _SANDBOX_CLOSE_WORDS:
         entered = False
         sandbox_mod.drop(shell, key)
     else:
-        # 裸发（或没认出参数）：切换。
+        # 裸发（或没认出参数）：切换。在里面就是退出，退出永远放行；
+        # 不在里面才是进入，要过权限。
+        if (
+            settings.sandbox_admin_only
+            and not sandbox_mod.active(shell, key)
+            and not event.is_admin()
+        ):
+            yield event.plain_result(_SANDBOX_DENIED)
+            return
         entered = sandbox_mod.toggle(shell, key)
 
     yield event.plain_result(history_view.render_sandbox(entered))

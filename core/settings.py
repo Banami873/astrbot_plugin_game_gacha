@@ -48,6 +48,9 @@ __all__ = [
     "DEFAULT_SIGNIN_REWARD",
     "DEFAULT_SUMMARY_LIMIT",
     "DEFAULT_WAREHOUSE_PAGE_SIZE",
+    "SANDBOX_ACCESS_ADMIN",
+    "SANDBOX_ACCESS_EVERYONE",
+    "SANDBOX_ACCESS_MODES",
     "SAVE_ISOLATED",
     "SAVE_MODES",
     "SAVE_SANDBOX",
@@ -77,6 +80,12 @@ TICKET_MODES = config_spec.options_of("history.tickets")
 SCOPE_LIST = "list"
 SCOPE_ALL = "all"
 SCOPES: tuple[str, ...] = (SCOPE_LIST, SCOPE_ALL)
+
+# `/沙盒` 谁能用。所有人是默认（与加这一项之前的行为一致）；限管理员时普通成员进不去，
+# 已经开着的沙盒仍能退出，见 `cli.sandbox_command`。
+SANDBOX_ACCESS_EVERYONE = "everyone"
+SANDBOX_ACCESS_ADMIN = "admin"
+SANDBOX_ACCESS_MODES = config_spec.options_of("sandbox_access")
 
 # 历史池那块里按游戏分的两项（前缀后面就是 `game_id`）。
 HISTORY_SECTION = "history"
@@ -282,6 +291,7 @@ class Settings:
         signin_reward: 每日签到发几抽。
         newbie_bonus: 新人礼发几抽。
         global_free: 全局免费，任何池都不扣抽。
+        sandbox_access: `/沙盒` 谁可以用，`SANDBOX_ACCESS_EVERYONE` / `SANDBOX_ACCESS_ADMIN` 之一。
         warehouse_page_size: `/仓库` 每页条数。
         preview_limit: 历史池按年份列时每组条数。
         category_limit: 历史池细看时最多列几条。
@@ -314,6 +324,7 @@ class Settings:
         "signin_reward": "signin_reward",
         "newbie_bonus": "newbie_bonus",
         "global_free": "global_free",
+        "sandbox_access": "sandbox_access",
         "warehouse_page_size": "warehouse_page_size",
         "preview_limit": "preview_limit",
         "category_limit": "category_limit",
@@ -339,6 +350,7 @@ class Settings:
     signin_reward: int = DEFAULT_SIGNIN_REWARD
     newbie_bonus: int = DEFAULT_NEWBIE_BONUS
     global_free: bool = config_spec.default_of("global_free")
+    sandbox_access: str = SANDBOX_ACCESS_EVERYONE
     warehouse_page_size: int = DEFAULT_WAREHOUSE_PAGE_SIZE
     preview_limit: int = DEFAULT_PREVIEW_LIMIT
     category_limit: int = DEFAULT_CATEGORY_LIMIT
@@ -420,6 +432,15 @@ class Settings:
             范围为 `all` 时返回 True。
         """
         return self.scope_for(game_id) == SCOPE_ALL
+
+    @property
+    def sandbox_admin_only(self) -> bool:
+        """`/沙盒` 是否只给管理员用。
+
+        Returns:
+            权限配成「管理员」时返回 True；其余取值都是所有人。
+        """
+        return self.sandbox_access == SANDBOX_ACCESS_ADMIN
 
     @property
     def saves_to_shadow(self) -> bool:

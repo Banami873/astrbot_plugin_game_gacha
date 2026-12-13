@@ -169,6 +169,20 @@ def test_pools_are_per_game(settings_mod):
     assert snapshot.pools_for("没这个游戏") == ()
 
 
+def test_sandbox_access_defaults_to_everyone(settings_mod, spec):
+    """沙盒权限缺省是「所有人」，与本项加进来之前的行为一致；写坏也回落它。"""
+    default = settings_mod.Settings.of(_Shell())
+    assert default.sandbox_access == spec.default_of("sandbox_access")
+    assert default.sandbox_admin_only is False
+
+    broken = settings_mod.Settings.of(_Shell(sandbox_access="随便"))
+    assert broken.sandbox_access == spec.default_of("sandbox_access")
+    assert broken.sandbox_admin_only is False
+
+    limited = settings_mod.Settings.of(_Shell(sandbox_access="admin"))
+    assert limited.sandbox_admin_only is True
+
+
 def test_shadow_tickets_only_for_isolated(settings_mod):
     isolated = settings_mod.Settings.of(
         _Shell(history={"save": "isolated", "tickets": "separate"})
@@ -231,6 +245,12 @@ def test_enum_constants_are_schema_options(settings_mod, spec):
     for constant in (settings_mod.SCOPE_LIST, settings_mod.SCOPE_ALL):
         assert constant in spec.options_of("history.scope_ark")
         assert constant in spec.options_of("history.scope_hsr")
+    for constant in (
+        settings_mod.SANDBOX_ACCESS_EVERYONE,
+        settings_mod.SANDBOX_ACCESS_ADMIN,
+    ):
+        assert constant in spec.options_of("sandbox_access")
+    assert settings_mod.SANDBOX_ACCESS_MODES == spec.options_of("sandbox_access")
     assert settings_mod.SAVE_MODES == spec.options_of("history.save")
     assert settings_mod.TICKET_MODES == spec.options_of("history.tickets")
 

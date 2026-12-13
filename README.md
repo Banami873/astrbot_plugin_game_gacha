@@ -180,6 +180,7 @@ commands=13 tables=15 snapshot=ok
 | `signin_reward` | 10 | 每日签到发放抽数 |
 | `newbie_bonus` | 30 | 新人礼发放抽数 |
 | `global_free` | 关 | 所有抽卡不消耗抽数 |
+| `sandbox_access` | `everyone` | 沙盒命令的使用权限：`everyone` 所有人、`admin` 管理员 |
 | `warehouse_page_size` | 12 | 仓库每页显示上限，两个游戏共用，1–100 之间 |
 | `preview_limit` | 25 | `/历史卡池` 不带参数时的显示条数上限，1–100 之间 |
 | `category_limit` | 50 | 按「年份+类别」看历史卡池时的显示条数上限，1–100 之间 |
