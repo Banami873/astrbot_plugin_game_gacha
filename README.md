@@ -42,6 +42,28 @@
 
 出图素材、字体与出图结果都放在数据目录里，删掉只是下次重新下载；`ark.db` / `hsr.db` 里的抽数、水位、仓库一件不少。字体缺一款时按顺序用下一款，缺的可自己放到数据目录的 `assets/fonts/`。数据目录每个子目录放什么见 [docs/STRUCTURE.md](docs/STRUCTURE.md)。
 
+## 🖼️ 效果预览
+
+方舟十连，含 6★、5★、4★、3★：
+
+![方舟十连](docs/images/ark-ten.jpg)
+
+星铁十连，含 5★ 角色、4★ 角色、3★ 光锥：
+
+![星铁十连](docs/images/hsr-ten.jpg)
+
+方舟单抽 6★：
+
+![方舟单抽六星](docs/images/ark-single.jpg)
+
+星铁单抽 5★ 角色：
+
+![星铁单抽角色](docs/images/hsr-single.jpg)
+
+星铁单抽 5★ 光锥：
+
+![星铁单抽光锥](docs/images/hsr-lightcone.jpg)
+
 ## 📦 安装
 
 需要 **AstrBot 4.5 及以上**。Python 侧依赖 Pillow 与 numpy，写在 `requirements.txt` 里。
@@ -189,7 +211,7 @@ games/ark/      方舟：规则、数据、文案、存档表、出图
 games/hsr/      星铁：与方舟一一对应（两个包互不 import，文件名对得上）
 main.py         外壳：13 条指令的注册、装载、每用户锁
 tools/          命令行入口：重建快照、自检、出图预览
-docs/           架构、模块、API、运维、规则数字页与走查
+docs/           架构、模块、API、运维、规则数字页与走查；`docs/images/` 是 README 里的效果图
 tests/          边界、契约、回归用例
 ```
 
