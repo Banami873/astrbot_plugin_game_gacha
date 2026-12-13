@@ -231,3 +231,6 @@ data/
 # <plugin_data>/assets/fonts/。
 # write_json 落盘时的半截文件，不入库。
 resources/hsr/ui/*.tmp
+
+# ---- 编辑器/白板画的画布文件，与插件无关，不入库。
+*.miora
