@@ -144,6 +144,7 @@ astrbot_plugin_game_gacha/
 | `refresh_state.json` / `hsr_refresh_state.json` | 上次成功拉取的指纹 | 能，下次刷新会重拉 |
 | `assets/ark/`、`assets/hsr/` | 十连卡上要用的图：方舟半身像、星铁角色卡面与光锥小图 | 能，装载后会重新下齐 |
 | `assets/ark/snapshot/`、`assets/hsr/snapshot/` | 刷新出来的卡池数据，压过包内基线 | 能，退回基线后下次检查重拉 |
+| `assets/ark/limits.json` | 刷新重算的往期限定降价表，压过包内基线 | 能，退回基线后下次检查重算 |
 | `assets/hsr/ui/` | 星铁四份出图映射的副本，站点刷新写这一份 | 能，退回随包那四份，下次体检重补 |
 | `cache/ark/`、`cache/hsr/` | 单抽才用的大图、按需补下的小图标与出图结果 | 能，删了只影响下次出图的等待 |
 

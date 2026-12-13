@@ -5,7 +5,11 @@
 格式基于 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
-## [Unreleased]
+## [1.1.1] - 2026-12-13
+
+### 修复
+
+- 定时刷新重算的往期限定降价表改存到数据目录，不再写进插件目录。
 
 ## [1.1.0] - 2026-12-13
 

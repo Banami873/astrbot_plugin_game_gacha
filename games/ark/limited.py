@@ -341,7 +341,7 @@ def _parse_day(text: str) -> int:
 
 
 def load_discounts(path: Path | str) -> DiscountBoard:
-    """读 `resources/ark/limits.json`。
+    """读一份降价表，路径由调用方给：数据目录那份或包内基线。
 
     单条坏数据只丢这一条：一名干员的日期写坏，不该让整张 200 档表消失。文件缺失或不是合法
     JSON 时返回空表，兑换指令会明说「200 档不可用」而不是崩掉。

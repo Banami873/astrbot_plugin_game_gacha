@@ -40,7 +40,7 @@ from . import updater
 
 
 PLUGIN_NAME = "astrbot_plugin_game_gacha"
-PLUGIN_VERSION = "1.1.0"
+PLUGIN_VERSION = "1.1.1"
 
 # `/默认游戏` 认的「清空」说法。三个都是玩家会顺口说的词，不必只认一个。
 RESET_WORDS = ("重置", "清除", "取消")

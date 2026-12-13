@@ -2,11 +2,12 @@
 
 > 一个 AstrBot  **抽卡模拟器** 插件。目前支持 **《明日方舟》与《崩坏：星穹铁道》** ：抽卡概率、水位、保底按官方公告逐条实现，支持 **签到领抽、批量抽卡、抽卡记录存档、沙盒模式、历史卡池、绘制仿真结果图**
 
-[![version](https://img.shields.io/badge/version-v1.1.0-blue)](https://github.com/Banami873/astrbot_plugin_game_gacha/releases)
+[![version](https://img.shields.io/badge/version-v1.1.1-blue)](https://github.com/Banami873/astrbot_plugin_game_gacha/releases)
 [![license](https://img.shields.io/badge/license-AGPL--3.0-green)](LICENSE)
 [![AstrBot](https://img.shields.io/badge/AstrBot-4.5%2B-purple)](https://github.com/AstrBotDevs/AstrBot)
 
 > 插件仍然在持续开发，仍有许多功能等待完善。
+> 插件主体代码由 AI 生成，可能存在不足或错误。
 
 ## ✨ 亮点
 

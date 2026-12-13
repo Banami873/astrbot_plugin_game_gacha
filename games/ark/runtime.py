@@ -218,6 +218,40 @@ class ArkRuntime:
             layer / BANNER_SNAPSHOT_PATH.name,
         )
 
+    def _runtime_limits_path(self) -> Path:
+        """降价表的落点：`<data>/assets/ark/limits.json`。
+
+        包内 `resources/ark/limits.json` 只作冷启动基线，由 `tools/build_limits.py` 重建。
+        运行时刷新**不写包内**，理由与快照相同：插件目录未必可写，写进去还会让 git 工作区变脏。
+
+        Returns:
+            数据目录下的路径，目录不保证已存在。
+        """
+        if self.data_dir is None:
+            return LIMITS_PATH
+        return assets_module.assets_dir(self.data_dir, self.game_id) / LIMITS_PATH.name
+
+    def _limits_layer(self) -> Path:
+        """读哪一份降价表：数据目录那份不旧于基线时用它，否则用包内基线。
+
+        与快照同一套取舍：发版换了基线后，老用户那份旧覆盖层自然让位；单份文件不必像快照
+        那样整层判断，缺了或旧了就退回基线。
+
+        Returns:
+            降价表路径。
+        """
+        if self.data_dir is None:
+            return LIMITS_PATH
+        layer = self._runtime_limits_path()
+        if not layer.is_file():
+            return LIMITS_PATH
+        try:
+            if layer.stat().st_mtime < LIMITS_PATH.stat().st_mtime:
+                return LIMITS_PATH
+        except OSError:
+            return LIMITS_PATH
+        return layer
+
     def _snapshot_layer(self) -> tuple[Path, Path, Path]:
         """读哪一层快照：覆盖层三份齐全、且不旧于基线，才整层用覆盖层。
 
@@ -303,23 +337,22 @@ class ArkRuntime:
         logger.info(f"{_LOG} 已装载 {len(self.roster)} 名可抽取干员")
 
     def _load_discounts(self) -> None:
-        # 200 档兑换要知道「往期限定从哪天起降价」，这份表由 tools/build_limits.py 生成。
-        # 读不出来只影响这一档：200 档会明说换不了，75 与 300 照常。
+        # 200 档兑换要知道「往期限定从哪天起降价」，这份表由 tools/build_limits.py 生成，
+        # 运行时刷新写到数据目录。读不出来只影响这一档：200 档会明说换不了，75 与 300 照常。
         """装载往期限定的降价表，供 200 档契约兑换使用。
 
-        这份表由 `tools/build_limits.py` 生成。读不出来只影响 200 档：该档会明说换不了，
-        75 与 300 档照常。
+        这份表由 `tools/build_limits.py` 生成，运行时刷新改写数据目录那份。读不出来只影响
+        200 档：该档会明说换不了，75 与 300 档照常。
         """
-        self.discounts = limited_module.load_discounts(LIMITS_PATH)
+        path = self._limits_layer()
+        self.discounts = limited_module.load_discounts(path)
         if len(self.discounts):
             logger.info(
                 f"{_LOG} 已装载往期限定降价表 {len(self.discounts)} 条"
                 f"（{self.discounts.generated_at or '时间未知'}）"
             )
         else:
-            logger.warning(
-                f"{_LOG} 没有读到 {LIMITS_PATH.name}，200 档契约兑换不可用"
-            )
+            logger.warning(f"{_LOG} 没有读到 {path.name}，200 档契约兑换不可用")
 
     # ---- 协议 ------------------------------------------------------------
 
@@ -535,6 +568,7 @@ class ArkRuntime:
             gacha_path,
             char_path,
             banner_path,
+            limits_path=self._runtime_limits_path(),
             reload_data=reload_data,
             reload_discounts=self._load_discounts,
         )

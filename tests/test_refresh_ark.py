@@ -178,7 +178,10 @@ class TestCheckpoint:
         self._patch_no_change(build_data_mod, monkeypatch)
         reloads = []
         summary = build_data_mod.refresh_checkpoint(
-            tmp_path, reload_data=lambda: reloads.append("data"), reload_discounts=lambda: reloads.append("limits")
+            tmp_path,
+            limits_path=tmp_path / "limits.json",
+            reload_data=lambda: reloads.append("data"),
+            reload_discounts=lambda: reloads.append("limits"),
         )
         assert "无更新" in summary
         assert reloads == []
@@ -189,7 +192,12 @@ class TestCheckpoint:
             raise RuntimeError("下载失败")
 
         monkeypatch.setattr(build_data_mod.checkpoint, "check_official", boom)
-        summary = build_data_mod.refresh_checkpoint(tmp_path, reload_data=lambda: None, reload_discounts=lambda: None)
+        summary = build_data_mod.refresh_checkpoint(
+            tmp_path,
+            limits_path=tmp_path / "limits.json",
+            reload_data=lambda: None,
+            reload_discounts=lambda: None,
+        )
         assert "检查失败" in summary
         assert not (tmp_path / build_data_mod.sources.STATE_NAME).exists()
 
@@ -198,7 +206,12 @@ class TestCheckpoint:
         monkeypatch.setattr(build_data_mod.checkpoint, "check_prts", lambda state: (False, {}))
         outcome = build_data_mod.checkpoint.UpdateOutcome(fatal=True, report=["下载失败"])
         monkeypatch.setattr(build_data_mod.checkpoint, "update_snapshot_files", lambda *a, **k: outcome)
-        build_data_mod.refresh_checkpoint(tmp_path, reload_data=lambda: None, reload_discounts=lambda: None)
+        build_data_mod.refresh_checkpoint(
+            tmp_path,
+            limits_path=tmp_path / "limits.json",
+            reload_data=lambda: None,
+            reload_discounts=lambda: None,
+        )
         # 全量失败：state 不写，下个检查点原样重试
         assert not (tmp_path / build_data_mod.sources.STATE_NAME).exists()
 
@@ -213,7 +226,10 @@ class TestCheckpoint:
         monkeypatch.setattr(build_data_mod.checkpoint, "update_snapshot_files", lambda *a, **k: outcome)
         reloads = []
         summary = build_data_mod.refresh_checkpoint(
-            tmp_path, reload_data=lambda: reloads.append("data"), reload_discounts=lambda: reloads.append("limits")
+            tmp_path,
+            limits_path=tmp_path / "limits.json",
+            reload_data=lambda: reloads.append("data"),
+            reload_discounts=lambda: reloads.append("limits"),
         )
         assert "已更新" in summary
         assert reloads == ["data"]
@@ -230,7 +246,12 @@ class TestCheckpoint:
         )
         outcome = build_data_mod.checkpoint.UpdateOutcome(banners_written=False)
         monkeypatch.setattr(build_data_mod.checkpoint, "update_snapshot_files", lambda *a, **k: outcome)
-        build_data_mod.refresh_checkpoint(tmp_path, reload_data=lambda: None, reload_discounts=lambda: None)
+        build_data_mod.refresh_checkpoint(
+            tmp_path,
+            limits_path=tmp_path / "limits.json",
+            reload_data=lambda: None,
+            reload_discounts=lambda: None,
+        )
         state = json.loads((tmp_path / build_data_mod.sources.STATE_NAME).read_text(encoding="utf-8"))
         assert "prts_revisions" not in state
 
@@ -242,7 +263,12 @@ class TestCheckpoint:
         monkeypatch.setattr(build_data_mod.checkpoint, "check_prts", lambda state: (False, {}))
         outcome = build_data_mod.checkpoint.UpdateOutcome(pools_written=True)
         monkeypatch.setattr(build_data_mod.checkpoint, "update_snapshot_files", lambda *a, **k: outcome)
-        summary = build_data_mod.refresh_checkpoint(tmp_path, reload_data=broken_reload, reload_discounts=lambda: None)
+        summary = build_data_mod.refresh_checkpoint(
+            tmp_path,
+            limits_path=tmp_path / "limits.json",
+            reload_data=broken_reload,
+            reload_discounts=lambda: None,
+        )
         assert "热重载失败" in summary
 
     def test_limits_write_triggers_discount_reload(self, build_data_mod, tmp_path, monkeypatch):
@@ -252,7 +278,10 @@ class TestCheckpoint:
         monkeypatch.setattr(build_data_mod.checkpoint, "update_snapshot_files", lambda *a, **k: outcome)
         reloads = []
         build_data_mod.refresh_checkpoint(
-            tmp_path, reload_data=lambda: None, reload_discounts=lambda: reloads.append("limits")
+            tmp_path,
+            limits_path=tmp_path / "limits.json",
+            reload_data=lambda: None,
+            reload_discounts=lambda: reloads.append("limits"),
         )
         assert reloads == ["limits"]
 

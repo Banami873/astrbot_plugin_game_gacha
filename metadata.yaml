@@ -1,11 +1,8 @@
 name: astrbot_plugin_game_gacha # 插件唯一识别名，以 astrbot_plugin_ 前缀开头
-display_name: 明日方舟/星穹铁道抽卡模拟器 # 用于展示的名字（需要 AstrBot >= v4.5.0）
+display_name: 明日方舟/星穹铁道抽卡模拟器 # 用于展示的名字
 short_desc: 在群里抽两款游戏的卡，带水位、仓库与契约兑换。 # 市场卡片上的一句话
-desc: |
-  一个《明日方舟》和《崩坏星穹铁道》抽卡模拟器。两款游戏各存一本档，抽数、水位与仓库分开记。
-
-  概率与水位的规则按游戏内实现，卡池数据定时从官方表与 PRTS Wiki 同步；抽卡结果可以出成与游戏内排版一致的图，也可以只回文字。另有沙盒试抽：不扣主档抽数，退出即焚。
-version: "1.1.0" # 插件版本号，语义化版本，字符串形式。市场按它判断更新
+desc: 一个抽卡模拟器插件。目前支持 《明日方舟》与《崩坏：星穹铁道》：抽卡概率、水位、保底按官方公告逐条实现，支持签到领抽、批量抽卡、抽卡记录存档、沙盒模式、历史卡池、绘制仿真结果图。
+version: "1.1.1" # 插件版本号，语义化版本，字符串形式。市场按它判断更新
 author: Banami873 # 作者，与 name 一起组成插件 ID，上架后不要再改
 repo: https://github.com/Banami873/astrbot_plugin_game_gacha # 插件的仓库地址
 category: entertainment # 市场分类：泛娱乐、群内小游戏
@@ -15,7 +12,7 @@ tags: # 市场搜索用的标签
   - 明日方舟
   - 崩坏星穹铁道
   - 模拟器
-astrbot_version: ">=4.5" # display_name 从 4.5.0 起才显示，低于这个版本会被拦
+astrbot_version: ">=4.30.0"
 links:
   issues: https://github.com/Banami873/astrbot_plugin_game_gacha/issues
   documentation: https://github.com/Banami873/astrbot_plugin_game_gacha/blob/master/README.md

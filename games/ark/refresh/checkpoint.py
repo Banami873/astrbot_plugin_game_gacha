@@ -374,8 +374,8 @@ def refresh_checkpoint(
     snapshot_path: Path = SNAPSHOT_PATH,
     char_path: Path = CHAR_SNAPSHOT_PATH,
     banner_path: Path = BANNER_SNAPSHOT_PATH,
-    limits_path: Path = LIMITS_PATH,
     *,
+    limits_path: Path,
     reload_data: Callable[[], None],
     reload_discounts: Callable[[], None],
 ) -> str:
@@ -386,7 +386,8 @@ def refresh_checkpoint(
         snapshot_path: 骨架快照路径。
         char_path: 干员快照路径。
         banner_path: 名单快照路径。
-        limits_path: 降价表路径。
+        limits_path: 降价表路径。没有默认值：运行时要写数据目录，默认值只会落到包内，
+            把持久化数据写进插件目录。
         reload_data: 热重载回调，重读快照与名册。
         reload_discounts: 热重载回调，重读降价表。
 
