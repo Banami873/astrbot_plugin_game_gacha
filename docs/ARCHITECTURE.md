@@ -82,7 +82,7 @@
 |---|---|---|---|
 | 规则与素材 | `resources/` 下的 JSON 与图片（随包，只读） | 运行时的内存快照 | 各游戏的 `runtime.load()` |
 | 玩家存档 | 抽卡/兑换/签到 | `data/ark.db`、`data/hsr.db` | 各游戏的 `store.py` + `core/store.py` 的事务 |
-| 抓取更新 | 官方表与 PRTS | 写回 `resources/snapshot/` | `games/*/refresh/`（抓取包），由定时调度器触发 |
+| 抓取更新 | 官方表与 PRTS、B站 wiki、站点 JS | 写 `<data>/assets/<游戏>/`（快照与星铁映射） | `games/*/refresh/`（抓取包），由定时调度器触发 |
 
 **两个数据库各记各的**：方舟写 `ark.db`，星铁写 `hsr.db`。星铁的指令不能借用外壳上那
 个写方舟库的注册入口——那是串账的入口。

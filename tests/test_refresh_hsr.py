@@ -364,6 +364,37 @@ class TestRefreshPools:
         summary = _sub("checkpoint").refresh_pools(tmp_path, reload_data=broken_reload)
         assert "热重载失败" in summary
 
+    def test_write_dir_keeps_the_package_baseline_untouched(self, tmp_path, monkeypatch):
+        """给了 `write_dir` 就只写覆盖层：包内基线一个字节都不动。"""
+        mod = _mod()
+        base = tmp_path / "base"
+        base.mkdir()
+        _write_env(base, mod)
+        layer = tmp_path / "data" / "assets" / "hsr" / "snapshot"
+        new_pools = _pools_doc()
+        new_pools["pools"][0]["name"] = "更新的池"
+        monkeypatch.setattr(
+            _sub("checkpoint"), "collect", lambda: (new_pools, _roster(), _rules(), [])
+        )
+        before = (base / "pools.json").read_text(encoding="utf-8")
+        before_roster = (base / "roster.json").read_text(encoding="utf-8")
+
+        summary = _sub("checkpoint").refresh_pools(
+            base, write_dir=layer, reload_data=lambda: None
+        )
+
+        assert "已更新" in summary
+        assert (base / "pools.json").read_text(encoding="utf-8") == before
+        assert (base / "roster.json").read_text(encoding="utf-8") == before_roster
+        assert sorted(path.name for path in layer.iterdir()) == [
+            "pool_rules.json",
+            "pools.json",
+            "roster.json",
+        ]
+        assert json.loads((layer / "pools.json").read_text(encoding="utf-8"))["pools"][0][
+            "name"
+        ] == "更新的池"
+
 
 # ---- 站点映射体检 ------------------------------------------------------------
 
@@ -530,9 +561,16 @@ class TestRuntimeCheckpoint:
 
         runtime = runtime_mod.HsrRuntime(resource_dir=tmp_path)
         runtime.data_dir = tmp_path
-        monkeypatch.setattr(_sub("checkpoint"), "refresh_pools", lambda rd, reload_data: "星铁无更新（wiki 卡池与名册比对一致）"
+        monkeypatch.setattr(
+            _sub("checkpoint"),
+            "refresh_pools",
+            lambda rd, *, reload_data, write_dir=None: "星铁无更新（wiki 卡池与名册比对一致）",
         )
-        monkeypatch.setattr(_sub("checkpoint"), "check_site", lambda state_dir: "星铁站点映射无漂移")
+        monkeypatch.setattr(
+            _sub("checkpoint"),
+            "check_site",
+            lambda state_dir, ui_dir=None, *, icons_dir=None: "星铁站点映射无漂移",
+        )
         summary = asyncio.run(runtime.refresh())
         assert "星铁无更新" in summary
         assert "无漂移" in summary

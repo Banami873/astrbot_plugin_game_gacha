@@ -108,6 +108,11 @@ def setup_renderer(rt, data_dir: Path | str) -> None:
         from ....core import assets as assets_module
 
         assets.STORE.configure(allow_network=allow_network, data_dir=data_dir)
+        # 四份映射读到可写的那一层：随包只作基线，站点刷新写数据目录。
+        map_dir = assets.map_layer(data_dir)
+        assets.seed_map_layer(map_dir, assets.STORE.ui_dir)
+        portraits.reload_maps(map_dir)
+        verify_fonts(rt)
         # 老版本把四类卡面都放在 `cache/hsr/` 下，升级后搬一次。
         for kind in ("splash_site", "portrait", "lightcone_site"):
             assets_module.migrate_tree(
@@ -125,6 +130,33 @@ def setup_renderer(rt, data_dir: Path | str) -> None:
         rt.image_enabled = False
         return
     start_preload(rt)
+
+
+def verify_fonts(rt) -> None:
+    """检查中文槽位链首字体的覆盖，缺字就把整个槽位让给链上下一套。
+
+    Args:
+        rt: 星铁运行时，取名册里的名字。
+
+    站点那份中文 web 字体是子集（一百多 KB），覆盖不到冷门角色名，缺的字会画成空框。
+    这里把出图会画到的字一次查完，交给 `Assets` 整体换链——同一张图里不做逐字混排，
+    否则一个名字里出现两种字重，比缺字更难解释。
+    """
+    roster = getattr(rt, "roster", None)
+    if roster is None:
+        return
+    from .layout import PATH_ZH
+
+    chars = set("跃迁结果TICKET")
+    for item in (*roster.characters, *roster.light_cones):
+        chars.update(item.name)
+    chars.update(PATH_ZH.values())
+    missing = assets.STORE.verify_text_coverage(chars)
+    if missing:
+        _log(
+            "warning",
+            f"星铁中文子集字体缺 {'、'.join(missing)}，中文槽位改用链上后一套字体",
+        )
 
 
 def start_preload(rt) -> None:

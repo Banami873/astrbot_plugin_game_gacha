@@ -68,12 +68,15 @@ def reload_maps(ui_dir: Path | str | None = None) -> None:
     Args:
         ui_dir: 映射表所在目录，默认随包的 `resources/hsr/ui`；抓取把新表写到别处时传它。
 
+    逐个文件取：给的目录里缺哪份、或那份读不出来，就退回随包的同名文件——运行时映射层
+    只可能缺文件（首次部署、拷贝失败），不该因此把整张表清空。
+
     模块级常量在 import 时读盘，只写文件不刷常量，本进程内的出图会一直用旧映射——
     站点改版后的第一次刷新必须调这个函数。
     """
     base = Path(ui_dir) if ui_dir else _MAP_DIR
     for name, filename in _MAPS:
-        globals()[name] = _read(base, filename)
+        globals()[name] = _read(base, filename) or _read(_MAP_DIR, filename)
 
 
 def _fetch(dest: Path, url: str, minimum: int) -> bool:

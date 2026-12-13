@@ -157,7 +157,9 @@ def setup_renderer(rt, data_dir: Path) -> None:
         allow_network=settings.allow_network,
         quality=settings.image_quality,
     )
-    rt.renderer = Renderer(Assets(), rt.portraits, out_dir=out_root / "render")
+    rt.renderer = Renderer(
+        Assets(data_dir=data_dir), rt.portraits, out_dir=out_root / "render"
+    )
     start_preload(rt)
 
 

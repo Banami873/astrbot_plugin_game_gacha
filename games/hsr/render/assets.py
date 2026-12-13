@@ -3,6 +3,9 @@
 角色卡面、光锥卡面这类一次下载能用很久的图进 `assets/hsr/`；按需补下的小图标
 （属性、光锥兜底图标）进 `cache/hsr/`，删掉只会让下次出图多等一会儿。
 
+字体走另一棵树：下载与用户自备都落 `<data_dir>/assets/fonts/`（两款游戏共用，见
+`font_fill`），是运行产物，不跟游戏素材混。
+
 公开：`Assets`（一次运行共用一个实例 `STORE`），以及 `RES` / `CDN` / `UA` / `BG_FILE` /
 `ROSTER` / `ELEMENT_FILE` 与三个字体文件常量——都是纯数据，不含运行期状态。
 不做什么：不发请求（下载走 `core/assets.py::download`），不判断某张图该不该有；
@@ -13,6 +16,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 from pathlib import Path
 
 from PIL import Image, ImageFont
@@ -36,13 +40,16 @@ UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.3
 FONT_ICON = RES / "hsr" / "ui" / "hsr-icon.ttf"
 # .lc-left span 用 var(--hsr-neue)，站点原件是 woff2，Pillow 能直接读。
 FONT_NEUE = RES / "hsr" / "ui" / "StarRailNeue-Regular.woff2"
-# 中文文字字体的兜底链：汉仪旗黑 65S → 汉仪润圆 65W → HarmonyOS 粗体。
+# 中文文字字体的兜底链：站点中文 web 字体 → HarmonyOS 粗体。
 # 真正生效的字体由 fonts.json 配置（见 `Assets::font_path`），这里只是最后一级兜底。
 _TEXT_CANDIDATES = (
-    ("fonts", "HYQiHei-65S.ttf"),
-    ("ui", "HYRunYuan-65W.ttf"),
-    ("fonts", "HarmonyOS_Sans_SC_Bold.ttf"),
+    "StarRail_ZH_Web.woff2",
+    "HarmonyOS_Sans_SC_Bold.ttf",
 )
+# 覆盖检查用的探针字号：只判断有没有字形，取个小号省内存。
+_GLYPH_PROBE_SIZE = 32
+# 未分配码位。任何字体都只会给它画 .notdef，拿来当「没有这个字」的参照。
+_NOTDEF_CHAR = "\u0378"
 
 # 槽位 → 内置兜底字体。`text` 指中文文字链（随资源目录变），另两个是固定文件。
 _BUILTIN_SLOTS = {
@@ -66,6 +73,51 @@ ELEMENT_FILE = {
     "wind": "Wind", "quantum": "Quantum", "imaginary": "Imaginary",
 }
 
+# 出图映射：随包一份作基线，运行时刷新写数据目录的覆盖层，同名四份。
+MAP_FILES = (
+    "splash-map.json",
+    "light-cone-map.json",
+    "card-offset.json",
+    "splash-single-offset.json",
+)
+UI_LAYER = "ui"
+
+
+def map_layer(data_dir: Path | str) -> Path:
+    """运行时映射层：`<data>/assets/hsr/ui`。
+
+    Args:
+        data_dir: 插件数据目录。
+
+    Returns:
+        目录路径，不保证已存在；四份映射与随包基线同名。
+    """
+    return core_assets.assets_dir(data_dir, "hsr") / UI_LAYER
+
+
+def seed_map_layer(layer: Path | str, baseline: Path | str) -> None:
+    """把随包映射补进运行时层：缺文件、或运行层那份比基线旧时才拷。
+
+    Args:
+        layer: 运行时映射层目录。
+        baseline: 随包映射目录（`resources/hsr/ui`）。
+
+    拷不进去（目录不可写、磁盘满）就静默跳过，出图沿用随包那份，不让装载失败。
+    """
+    layer, baseline = Path(layer), Path(baseline)
+    try:
+        layer.mkdir(parents=True, exist_ok=True)
+        for name in MAP_FILES:
+            source = baseline / name
+            if not source.is_file():
+                continue
+            target = layer / name
+            if target.is_file() and target.stat().st_mtime >= source.stat().st_mtime:
+                continue
+            shutil.copyfile(source, target)
+    except OSError:
+        pass
+
 
 class Assets:
     """随包贴图、字体与下载图的仓库。
@@ -85,10 +137,14 @@ class Assets:
         self.font_dir = self.resources / "fonts"
         self.assets_root = Path(os.environ.get("GACHA_ASSETS", _DATA / "assets")) / "hsr"
         self.cache_root = Path(os.environ.get("GACHA_CACHE", _DATA / "cache")) / "hsr"
+        # 字体树与游戏素材分开：`<data>/assets/fonts`，两款游戏共用。
+        self.font_layer = Path(os.environ.get("GACHA_ASSETS", _DATA / "assets")) / "fonts"
         self.allow_network = True
         self._images: dict[str, Image.Image | None] = {}
         self._fonts: dict[tuple[int, str], ImageFont.FreeTypeFont] = {}
         self._font_map: dict | None = None
+        # 覆盖检查没过关的槽位：这些槽位跳过链首，直接用链上下一套字体。
+        self._skip_primary: set[str] = set()
 
     # ---- 运行环境 --------------------------------------------------------
 
@@ -100,8 +156,8 @@ class Assets:
         Args:
             allow_network: 关掉时只用已有素材，缺了就让出图失败。
             data_dir: 插件数据目录；给定时把两棵树指到
-                `<data_dir>/assets/hsr` 与 `<data_dir>/cache/hsr`。离线工具不传，
-                沿用建实例时按插件位置猜的那一份。
+                `<data_dir>/assets/hsr` 与 `<data_dir>/cache/hsr`，字体树指到
+                `<data_dir>/assets/fonts`。离线工具不传，沿用建实例时按插件位置猜的那一份。
         """
         self.allow_network = bool(allow_network)
         if data_dir is None:
@@ -109,6 +165,7 @@ class Assets:
         # 两棵树的目录名只在 core/assets.py 里定一次；这里不自己拼 "assets" / "cache"。
         self.assets_root = core_assets.assets_dir(data_dir, "hsr")
         self.cache_root = core_assets.cache_dir(data_dir, "hsr")
+        self.font_layer = core_assets.font_dir(data_dir)
 
     # ---- 贴图 ------------------------------------------------------------
 
@@ -208,41 +265,155 @@ class Assets:
         key = (max(1, int(round(size))), str(slot))
         cached = self._fonts.get(key)
         if cached is None:
-            cached = text.font(self.font_path(slot), key[0])
+            try:
+                cached = text.font(self.font_path(slot), key[0])
+            except (OSError, ValueError):
+                # 字体还没补到盘上（首次装载、下载没跑完）：退回 PIL 内置字体。中文会画成
+                # 方块，但卡片、立绘、徽章照旧——整张图消失比文字难看严重得多。
+                cached = self._default_font(key[0])
             self._fonts[key] = cached
         return cached
 
+    @staticmethod
+    def _default_font(size: int):
+        """PIL 内置字体，Pillow 不到 10.1 时退回不带字号的那个。"""
+        try:
+            return ImageFont.load_default(size=size)
+        except TypeError:
+            return ImageFont.load_default()
+
+    def font_chain(self, slot: str) -> list[Path]:
+        """按槽位解析字体链：槽位 → `default` → 内置兜底，只保留盘上真实存在的。
+
+        Args:
+            slot: 字体槽位，如 `name` / `caption`。
+
+        Returns:
+            存在的字体文件路径，按配置顺序；一个都没有时返回空列表。
+        """
+        cfg = self._load_font_map()
+        names: list[str] = []
+        for value in (cfg["slots"].get(slot), cfg["default"]):
+            items = [value] if isinstance(value, str) else value
+            if not isinstance(items, list):
+                continue
+            for name in items:
+                if isinstance(name, str) and name and name not in names:
+                    names.append(name)
+        chain: list[Path] = []
+        for name in names:
+            path = self._resolve_font(name)
+            if path is not None:
+                chain.append(path)
+        return chain
+
+    def _resolve_font(self, name: str) -> Path | None:
+        """把一个字体名解析成盘上的文件。
+
+        Args:
+            name: fonts.json 里的文件名，或绝对路径。
+
+        Returns:
+            文件路径；找不到时返回 `None`。
+
+        相对路径按运行时字体目录 → 包内 `resources/hsr/ui/` → 共享 `resources/fonts/` 的顺序找。
+        """
+        path = Path(name).expanduser()
+        if path.is_absolute():
+            return path if path.is_file() else None
+        for base in (self.font_layer, self.ui_dir, self.font_dir):
+            candidate = base / path
+            if candidate.is_file():
+                return candidate
+        return None
+
     def font_path(self, slot: str) -> Path:
         """按槽位解析字体文件路径。
-
-        相对路径先在 `resources/hsr/ui/` 找，找不到再试共享的 `resources/fonts/`——两个游戏的
-        字体都允许放在那里，方舟与星铁共用一份汉仪旗黑。
 
         Args:
             slot: 字体槽位，如 `body` / `title`。
 
         Returns:
             字体文件路径。配置缺失或文件不存在时走内置兜底。
+
+        链有多套字体时取第一套；那套被覆盖检查判为缺字（见 `verify_text_coverage`）的槽位
+        取第二套——同一张图里字重始终一致，不做逐字符混排。
         """
-        cfg = self._load_font_map()
-        for name in (cfg["slots"].get(slot), cfg["default"]):
-            if not name:
-                continue
-            p = Path(name).expanduser()
-            if not p.is_absolute():
-                for base in (self.ui_dir, self.font_dir):
-                    cand = base / p
-                    if cand.exists():
-                        return cand
-                p = self.ui_dir / p
-            if p.exists():
-                return p
+        chain = self.font_chain(slot)
+        if chain:
+            if slot in self._skip_primary and len(chain) > 1:
+                return chain[1]
+            return chain[0]
         kind = _BUILTIN_SLOTS.get(slot, "text")
         if kind == "icon":
             return FONT_ICON
         if kind == "neue":
             return FONT_NEUE
         return self._text_font()
+
+    def missing_chars(self, path: Path, chars) -> list[str]:
+        """某个字体文件缺哪些字。
+
+        Args:
+            path: 字体文件。
+            chars: 待查的字符集合。
+
+        Returns:
+            缺的字符列表；字体打不开时返回空列表（读不出文件的降级由 `font_path` 负责）。
+
+        做法是拿未分配码位当参照：字体没有某个字时只会画 `.notdef`，位图与参照逐字节相同。
+        比解析 cmap 省事，也不需要 fontTools——woff2 光是解压就得再拉一个依赖。
+        """
+        try:
+            probe = text.font(path, _GLYPH_PROBE_SIZE)
+            reference = probe.getmask(_NOTDEF_CHAR, mode="L")
+            notdef = (reference.size, bytes(reference))
+        except (OSError, ValueError):
+            return []
+        missing: list[str] = []
+        for char in chars:
+            if not char.strip():
+                continue
+            try:
+                glyph = probe.getmask(char, mode="L")
+            except (OSError, ValueError):
+                continue
+            if (glyph.size, bytes(glyph)) == notdef:
+                missing.append(char)
+        return missing
+
+    def verify_text_coverage(
+        self, chars, slots: tuple[str, ...] = ("name", "heading", "label")
+    ) -> list[str]:
+        """检查文字类槽位的链首字体能不能把这些字都画出来。
+
+        Args:
+            chars: 出图会画到的字符集合（角色名、光锥名、固定文案）。
+            slots: 要检查的槽位，默认三处用中文的。
+
+        Returns:
+            缺的字符，去重排序；空列表表示全部覆盖。
+
+        缺任何一个就把整个槽位让给链上第二套字体：同名字里两种字重并排比缺字更难查，
+        而且这套字体本来就是为站点固定文案优化的子集，缺的往往是冷门名。
+
+        每次调用先清掉上一次的判定：字体补到盘上之后再装载一次，槽位应该用回链首。
+        """
+        previous = set(self._skip_primary)
+        self._skip_primary.clear()
+        problems: set[str] = set()
+        for slot in slots:
+            chain = self.font_chain(slot)
+            if len(chain) < 2:
+                continue
+            missing = self.missing_chars(chain[0], chars)
+            if missing:
+                self._skip_primary.add(slot)
+                problems.update(missing)
+        if self._skip_primary != previous:
+            # 判定变了，已经装好的字体要作废，否则同一次运行里还会用旧的那套。
+            self._fonts.clear()
+        return sorted(problems)
 
     def _load_font_map(self) -> dict:
         """字体槽位的配置缓存，读一次后复用。"""
@@ -257,11 +428,11 @@ class Assets:
 
     def _text_font(self) -> Path:
         """中文文字字体的兜底链：取链上第一个存在的文件。"""
-        for folder, name in _TEXT_CANDIDATES:
-            base = self.ui_dir if folder == "ui" else self.font_dir
-            if (base / name).exists():
-                return base / name
-        return self.font_dir / _TEXT_CANDIDATES[-1][1]
+        for name in _TEXT_CANDIDATES:
+            path = self._resolve_font(name)
+            if path is not None:
+                return path
+        return self.font_dir / _TEXT_CANDIDATES[-1]
 
     # ---- 内部 ------------------------------------------------------------
 

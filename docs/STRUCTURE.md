@@ -143,6 +143,8 @@ astrbot_plugin_game_gacha/
 | `default_game.json` | 每人一份的默认游戏 | 不能 |
 | `refresh_state.json` / `hsr_refresh_state.json` | 上次成功拉取的指纹 | 能，下次刷新会重拉 |
 | `assets/ark/`、`assets/hsr/` | 十连卡上要用的图：方舟半身像、星铁角色卡面与光锥小图 | 能，装载后会重新下齐 |
+| `assets/ark/snapshot/`、`assets/hsr/snapshot/` | 刷新出来的卡池数据，压过包内基线 | 能，退回基线后下次检查重拉 |
+| `assets/hsr/ui/` | 星铁四份出图映射的副本，站点刷新写这一份 | 能，退回随包那四份，下次体检重补 |
 | `cache/ark/`、`cache/hsr/` | 单抽才用的大图、按需补下的小图标与出图结果 | 能，删了只影响下次出图的等待 |
 
 两棵树的分界线是「十连用不用得上」：十连每张都要的图放 `assets/`，装载后自动下载；
@@ -156,7 +158,7 @@ astrbot_plugin_game_gacha/
 |---|---|
 | `data/plugin_data/...` | 运行状态：存档、素材、出图结果 |
 | `__pycache__/` | 字节码 |
-| 字体文件本身 | 体积大，由 `font_fill.py` 按 `fonts.json` 补齐；`fonts.json` 本身进版本库 |
+| 字体文件本身 | 体积大，由 `font_fill.py` 按 `fonts.json` 的地址下到 `<data>/assets/fonts/`；`fonts.json` 本身进版本库 |
 
 仓库里不再有 `data/` 与 `cache/` 两个目录。早先跑脚本时留下的 `data/cmd_config.json`
 含 `jwt_secret`，已经清掉；要跑 python 就在 AstrBot 根目录跑，别在插件目录里跑。

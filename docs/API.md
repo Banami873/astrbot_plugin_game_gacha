@@ -223,6 +223,7 @@ Settings   # of(shell) 取得快照；字段与 _conf_schema.json 的项一一�
 ```python
 assets_dir(data_dir, game_id) -> Path
 cache_dir(data_dir, game_id) -> Path
+font_dir(data_dir) -> Path
 download(dest, url, *, minimum, headers, timeout, attempts, allow_network) -> bool
 expired() -> bool
 migrate_tree(src, dst) -> int
@@ -231,12 +232,14 @@ rendering() -> bool
 wait_until_idle(stop, timeout) -> bool
 ASSETS_DIR: str
 CACHE_DIR: str
+FONT_DIR: str
 RENDER_BUDGET: float
 ```
 
 两棵树：`<data_dir>/assets/<game_id>/` 放十连卡上要用的图（方舟半身像、星铁角色卡面与
 光锥小图），`<data_dir>/cache/<game_id>/` 放随时能删的（单抽才用的大图、按需补下的图标、
-出图结果）。`migrate_tree` 只在升级时用一次，把老版本放错树的那几类图搬过来。
+出图结果）。字体是第三棵树：`font_dir()` 给 `<data_dir>/assets/fonts/`，两款游戏共用一份。
+`migrate_tree` 只在升级时用一次，把老版本放错树的那几类图搬过来。
 
 `render_scope` 里 `expired()` 按当前线程的截止时刻判；`wait_until_idle` 给后台预热用，
 有人出图时先歇着。

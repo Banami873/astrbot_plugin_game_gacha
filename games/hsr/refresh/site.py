@@ -357,12 +357,19 @@ def rebuild_site_maps(ui_dir: Path = UI_DIR, sources: list[str] | None = None) -
 
 
 
-def check_site(state_dir: Path | None, ui_dir: Path = UI_DIR) -> str:
+def check_site(
+    state_dir: Path | None,
+    ui_dir: Path = UI_DIR,
+    *,
+    icons_dir: Path | None = None,
+) -> str:
     """站点映射体检：JS 入口哈希比对，漂了才重建。
 
     Args:
         state_dir: 存指纹的目录，None 表示不持久化。
-        ui_dir: 出图素材目录。
+        ui_dir: 出图素材目录（运行时是可写的映射层，命令行重建时是随包目录）。
+        icons_dir: 命途徽章所在目录；None 表示与 `ui_dir` 同一个。徽章只随包，运行时
+            映射层里没有它们，所以要单独指。
 
     Returns:
         一行摘要。
@@ -376,10 +383,15 @@ def check_site(state_dir: Path | None, ui_dir: Path = UI_DIR) -> str:
         if not isinstance(state, dict):
             state = {}
     ui_dir = Path(ui_dir)
+    icons_base = Path(icons_dir) if icons_dir is not None else ui_dir
     # 映射文件（含随包的命途徽章）缺失也按「漂移」处理：JS 哈希没变不代表素材还在，
     # 缺文件时不重建就永远缺着——这正是「装完出图没立绘/没命途」的现场。
     absent = [name for name in MAP_NAMES if not (ui_dir / name).exists()]
-    icons = [name for name in PATH_ICONS if not (ui_dir / "path_icons" / f"{name}.png").exists()]
+    icons = [
+        name
+        for name in PATH_ICONS
+        if not (icons_base / "path_icons" / f"{name}.png").exists()
+    ]
     try:
         fingerprint = site_fingerprint()
     except Exception as exc:  # noqa: BLE001 —— 站点抓不到只记摘要，不动映射

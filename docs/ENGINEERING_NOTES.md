@@ -109,14 +109,20 @@ import 具体游戏包，两条都由 `tests/test_architecture.py` 守着。
 - **刷新是幂等的，别把「玩家觉得缺」当快照过期**：星铁 `collect()` 重跑出来的池与名册与仓库
   逐条一致，就说明上游没变。`pools.json` 在 2026-11-22 就已经抓到 12-02 才开的 068 期——wiki
   会提前排档期。历史卡池「只到版本上半」属于收录范围问题，跑刷新补不出来。
-- **快照分两层，运行时别写包内**：包内 `resources/ark/snapshot/` 是随包的冷启动基线，
-  由 `tools/build_data.py` 与 refresh 的 CLI 重建、发版时提交；运行时刷新改写
-  `<plugin_data>/assets/ark/snapshot/`。以前两者是同一个路径，于是每自动刷新一次 git 工作区
-  就脏一批——`fetched_at` 每轮都变（玩家还会看到「数据更新于」），内容一个字没改也照脏；
-  市场安装的插件目录也未必可写。读的时候按落盘时间**整层**选：覆盖层三份齐全、且不旧于基线
-  才用它，缺一份就退回基线。做成整层是因为骨架与名单必须同代——新池配旧名单会让池名与干员
-  对不上，比读到旧数据难查得多。`limits.json` 这一轮没搬，仍写包内，搬它要连
-  `load_discounts` 的读取路径一起改。
+- **快照分两层，运行时别写包内**：包内 `resources/ark/snapshot/` 与 `resources/hsr/` 是随包的
+  冷启动基线，由 `tools/build_data.py`、`tools/build_hsr_data.py` 与 refresh 的 CLI 重建、发版时
+  提交；运行时刷新改写 `<plugin_data>/assets/ark/snapshot/`、`<plugin_data>/assets/hsr/snapshot/`。
+  以前两者是同一个路径，于是每自动刷新一次 git 工作区就脏一批——`fetched_at` 每轮都变（玩家还会
+  看到「数据更新于」），内容一个字没改也照脏；市场安装的插件目录也未必可写。读的时候按落盘时间
+  **整层**选：覆盖层三份齐全、且不旧于基线才用它，缺一份就退回基线。做成整层是因为骨架与名单
+  必须同代——新池配旧名单会让池名与干员对不上，比读到旧数据难查得多。星铁那三份（卡池、名册、
+  概率参数）是 2026-12 补上的同一套规则，此前它的每日刷新一直往包内写。`limits.json` 这一轮
+  没搬，仍写包内，搬它要连 `load_discounts` 的读取路径一起改。
+- **星铁的四份出图映射也分两层**：站点刷新改写 `<plugin_data>/assets/hsr/ui/`，包内
+  `resources/hsr/ui/` 只作基线。装载与每次体检前先 `seed_map_layer()` 把缺的、比基线旧的补过去，
+  之后读、写、体检都看覆盖层；命途徽章 `path_icons/*.png` 只随包（Pillow 不能光栅化 SVG），
+  体检时要单独指过去，否则会一直报「缺 9 个」。覆盖层里缺哪份映射时 `reload_maps()` 逐份退回
+  包内同名文件，不把整张表清空。
 - **`tools/build_data.py` 之后必须跟一次 `tools/build_limits.py`**，否则新限定池进不了
   契约 200 档名单，红在 `tests/test_exchange.py::TestLimitsTableIsInSync`（故意的）。
   `build_limits.py` 没有 `--offline`，自检开关是 `--check`。
@@ -180,7 +186,7 @@ import 具体游戏包，两条都由 `tests/test_architecture.py` 守着。
 - 命途徽章整块消失（PNG 只能靠本机 Chrome 光栅化，运行时补不出来）。
 
 反之字体文件（`*.ttf` / `*.otf` / `*.woff2`）不进库——字体由 `font_fill` 按各
-`fonts.json` 的 `sources` 在运行时补齐，`fonts.json` 本身是手工配置要进库。
+`fonts.json` 的 `sources` 在运行时补到 `<data>/assets/fonts/`，`fonts.json` 本身是手工配置要进库。
 
 **下载下来的图也不进库**，它们落在数据目录的两棵树里（`docs/STRUCTURE.md` 第三节）：
 `assets/<game_id>/` 是十连卡上要用的卡面与半身像，`cache/<game_id>/` 是单抽才用的大图、
@@ -216,10 +222,23 @@ import 具体游戏包，两条都由 `tests/test_architecture.py` 守着。
 
 ## 字体
 
-两处：`resources/ark/fonts/fonts.json`、`resources/hsr/ui/fonts.json`。方舟当前首选思源宋体
-`SourceHanSerifCN-Heavy`，星铁仍是旗黑 `HYQiHei-65S`。
+两处配置：`resources/ark/fonts/fonts.json`、`resources/hsr/ui/fonts.json`。方舟首选思源宋体
+`SourceHanSerifCN-Heavy`；星铁首选站点自己用的中文 web 字体 `StarRail_ZH_Web`（对应
+`optimized_zh_web.woff2`，155 KB 子集），链尾落 HarmonyOS Sans。
 
+**字体文件落 `<data>/assets/fonts/`，两款游戏共用一份**。插件目录随包只读，字体是运行产物，
+所以和立绘、快照一样写在数据目录；`font_fill.seed()` 在装载时把包内已有的字体拷进去一次，
+之后只写运行时目录。读取顺序：运行时目录 → 包内本游戏目录 → 包内共享 `resources/fonts/`。
+
+- **汉仪旗黑 / 润圆不再配置**：商业字体没有可直链的合法源，插件不分发也不引导去别处拿。
+  站点中文早就换成米哈游自己的 web 字体（`hsr.wishsimulator.app` 的 CSS 里只有
+  `StarRail_ZH_Web` / `StarRail_Global_Web` / `StarRail Neue` / `Novecento`），旗黑是早期照
+  客户端配的。用户若自备，放进 `<data>/assets/fonts/` 并在链首加名字即可。
+- **站点中文是子集**，冷门角色名可能缺字。装载时 `verify_text_coverage()` 拿名册全部名字 +
+  「跃迁结果」+ 命途中文名逐字比对 `.notdef`，缺一个就把**整个槽位**换成链上第二套
+  （HarmonyOS Sans）——同一个名字里不做两种字重混排。判缺字的做法是拿未分配码位当参照，
+  不引入 fontTools（woff2 光解压就得多一个依赖）。
 - **由用户本人手改**：改之前先读现状，只在链尾补兜底，不动他的首选顺序。
-- 槽位值可写字符串或有序回退链，选字体不做字符类别判断；宋体缺 Ł/Š，字形覆盖用例会红。
+- 槽位值可写字符串或有序回退链；方舟按字符选字体，星铁是整槽换一套，两边语义不同。
 - 缺字形可能画**空白**而非方块，判「有这个字」要同时满足「有墨迹」且「不是 tofu」
   （`games/ark/render/assets.py::has_glyph`）。

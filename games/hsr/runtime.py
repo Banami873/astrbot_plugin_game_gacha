@@ -32,6 +32,7 @@ from typing import AsyncIterator, Sequence
 from astrbot.api import logger
 
 from ...core import economy
+from ...core import assets as core_assets
 from ...core import settings as settings_module
 from ... import font_fill
 from . import commands
@@ -61,6 +62,10 @@ _LOG = "[astrbot_plugin_game_gacha]"
 RESOURCE_DIR = Path(__file__).resolve().parents[2] / "resources" / "hsr"
 # 字体自动补齐（font_fill.schedule）读的配置。
 FONTS_JSON = RESOURCE_DIR / "ui" / "fonts.json"
+
+# 运行时要读的三份数据，按同一层取：包内是冷启动基线，刷新写数据目录的覆盖层。
+SNAPSHOT_FILES = ("pools.json", "roster.json", "pool_rules.json")
+SNAPSHOT_LAYER = "snapshot"
 
 DB_NAME = "hsr.db"
 
@@ -108,6 +113,53 @@ class HsrRuntime:
         self.signin_reward = economy.DEFAULT_SIGNIN_REWARD
         self.newbie_bonus = economy.DEFAULT_NEWBIE_BONUS
 
+    # ---- 数据的两层 ------------------------------------------------------
+
+    def _baseline_layer(self) -> tuple[Path, Path, Path]:
+        """包内那一层：`resources/hsr/` 下的三份数据。
+
+        Returns:
+            `(卡池, 名册, 概率参数)` 三个路径。
+        """
+        return tuple(self.resource_dir / name for name in SNAPSHOT_FILES)
+
+    def _runtime_layer(self) -> tuple[Path, Path, Path]:
+        """运行时刷新的落点：`<data>/assets/hsr/snapshot/` 下三份数据。
+
+        包内 `resources/hsr/` 只作冷启动基线，重建由 `tools/build_hsr_data.py` 负责。
+        运行时**不写包内**：否则每刷一次 git 工作区就脏一批，市场安装的插件目录也未必可写。
+
+        Returns:
+            `(卡池, 名册, 概率参数)` 三个路径；还没装载（无 `data_dir`）时就是包内那三个。
+        """
+        if self.data_dir is None:
+            return self._baseline_layer()
+        layer = core_assets.assets_dir(self.data_dir, self.game_id) / SNAPSHOT_LAYER
+        return tuple(layer / name for name in SNAPSHOT_FILES)
+
+    def _snapshot_layer(self) -> tuple[Path, Path, Path]:
+        """读哪一层：覆盖层三份齐全、且不旧于基线，才整层用覆盖层。
+
+        三份必须同层——新卡池配旧名册会让 id 与角色对不上，比读到旧数据更难查。
+        新旧按落盘时间比：运行时刷新把三份一起写进覆盖层，谁后写谁赢；发版换了基线后
+        基线更新，老用户那份旧覆盖层自然让位。
+
+        Returns:
+            `(卡池, 名册, 概率参数)` 三个读取路径。
+        """
+        baseline = self._baseline_layer()
+        if self.data_dir is None:
+            return baseline
+        runtime_layer = self._runtime_layer()
+        if not all(path.is_file() for path in runtime_layer):
+            return baseline
+        try:
+            if runtime_layer[0].stat().st_mtime < baseline[0].stat().st_mtime:
+                return baseline
+        except OSError:
+            return baseline
+        return runtime_layer
+
     # ---- 装载 ------------------------------------------------------------
 
     @property
@@ -121,11 +173,10 @@ class HsrRuntime:
         )
 
     async def load(self, data_dir: Path | str) -> None:
-        """建库并读随包数据。失败只记日志，不抛异常。
+        """建库并读数据。失败只记日志，不抛异常。
 
-        `data_dir` 是 AstrBot 给插件的数据目录（放 `hsr.db`、素材与缓存）；名册与卡池从
-        插件目录的 `resources/hsr/` 读。两者分开：一个是可写的运行状态，一个是只读的随包
-        资源。
+        `data_dir` 是 AstrBot 给插件的数据目录（放 `hsr.db`、素材、缓存与刷新出来的覆盖层）；
+        包内的 `resources/hsr/` 只读，两层的选择见 `_snapshot_layer()`。
 
         Args:
             data_dir: 数据目录，`hsr.db` 建在这里。
@@ -133,13 +184,13 @@ class HsrRuntime:
         try:
             store = Store(Path(data_dir) / DB_NAME)
             store.ensure_schema()
+            # 先记下数据目录：读哪一层取决于覆盖层在不在、新不新。
             self.data_dir = Path(data_dir)
-            roster = roster_module.load_roster(self.resource_dir / "roster.json")
-            pools = pool_module.load_pools(self.resource_dir / "pools.json")
+            pools_path, roster_path, rules_path = self._snapshot_layer()
+            roster = roster_module.load_roster(roster_path)
+            pools = pool_module.load_pools(pools_path)
             rules = engine.Rules.from_payload(
-                json.loads(
-                    (self.resource_dir / "pool_rules.json").read_text(encoding="utf-8")
-                )
+                json.loads(rules_path.read_text(encoding="utf-8"))
             )
         except (OSError, ValueError, KeyError, TypeError) as exc:
             self.error = f"{type(exc).__name__}: {exc}"
@@ -179,12 +230,11 @@ class HsrRuntime:
 
         供定时刷新在写盘成功后调用。失败往上抛，由刷新层保留旧数据并报告，本方法不做半吊子回滚。
         """
-        roster = roster_module.load_roster(self.resource_dir / "roster.json")
-        pools = pool_module.load_pools(self.resource_dir / "pools.json")
+        pools_path, roster_path, rules_path = self._snapshot_layer()
+        roster = roster_module.load_roster(roster_path)
+        pools = pool_module.load_pools(pools_path)
         rules = engine.Rules.from_payload(
-            json.loads(
-                (self.resource_dir / "pool_rules.json").read_text(encoding="utf-8")
-            )
+            json.loads(rules_path.read_text(encoding="utf-8"))
         )
         if not pools:
             raise ValueError("卡池快照里没有可用的角色活动跃迁")

@@ -7,6 +7,9 @@
 
 目录名按 `game_id` 分，两个游戏互不覆盖：`assets/ark` 与 `assets/hsr` 各占一棵树。
 
+字体是例外：`<data_dir>/assets/fonts/` 两款游戏共用一份。汉仪旗黑这类字体两边都要，
+按游戏分家只会让用户备两份。
+
 另外管两件与下载节奏有关的事，两边都要用：出图期间让后台预热让路（`render_scope` /
 `wait_until_idle`），以及给一次出图限定下载时间（`expired`）。判断「这一次出图允不允许再
 下载」只看出图那个线程，预热线程永远不受时限约束。
@@ -30,11 +33,13 @@ from . import net
 __all__ = [
     "ASSETS_DIR",
     "CACHE_DIR",
+    "FONT_DIR",
     "RENDER_BUDGET",
     "assets_dir",
     "cache_dir",
     "download",
     "expired",
+    "font_dir",
     "migrate_tree",
     "render_scope",
     "rendering",
@@ -43,6 +48,7 @@ __all__ = [
 
 ASSETS_DIR = "assets"
 CACHE_DIR = "cache"
+FONT_DIR = "fonts"
 # 一次出图最多为下载等这么久。到点用手上已有的图，缺的走占位，剩下的下次抽到再试。
 RENDER_BUDGET = 15.0
 _LOG = "[astrbot_plugin_game_gacha]"
@@ -79,6 +85,20 @@ def cache_dir(data_dir: Path | str, game_id: str) -> Path:
         `<data_dir>/cache/<game_id>`，不保证已存在。
     """
     return Path(data_dir) / CACHE_DIR / str(game_id)
+
+
+def font_dir(data_dir: Path | str) -> Path:
+    """字体目录，两款游戏共用。
+
+    Args:
+        data_dir: AstrBot 给插件的数据目录。
+
+    Returns:
+        `<data_dir>/assets/fonts`，不保证已存在。
+
+    下载与用户自备的字体都落这里，渲染层先查这里再退回包内那几份。
+    """
+    return Path(data_dir) / ASSETS_DIR / FONT_DIR
 
 
 def download(

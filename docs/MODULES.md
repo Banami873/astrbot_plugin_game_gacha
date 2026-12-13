@@ -25,7 +25,7 @@
 | `saves.py` | 一次抽卡写哪本账（主档 / 隔离历史档 / 沙盒），以及仓库该读哪本 | 22 个：`plan_for` / `Plan` / `warehouse_scope` / `shadow_uid` / `is_shadow` / 各视图常量 | 无 |
 | `batch.py` | 一次多抽：从词尾读次数、按批跑、汇总成一条摘要 | 10 个：`split_count` / `Split` / `run_batches` / `Run` / `render_summary` / `title` 等 | 无 |
 | `history_view.py` | 历史卡池的目录页：年份页、类别页、定位失败的说辞、沙盒标识 | 14 个：`parse_args` / `render_page` / `render_category` / `render_match_problem` / 版面常量 | 无 |
-| `assets.py` | 运行期两棵树：`assets/<game_id>/` 放长期素材、`cache/<game_id>/` 放可删的中间产物；升级时把老目录搬一次；下载一张图落到指定路径 | 6 个：`assets_dir` / `cache_dir` / `download` / `migrate_tree` / `ASSETS_DIR` / `CACHE_DIR` | `net` |
+| `assets.py` | 运行期两棵树：`assets/<game_id>/` 放长期素材、`cache/<game_id>/` 放可删的中间产物；字体单独一棵共享树 `assets/fonts/`；升级时把老目录搬一次；下载一张图落到指定路径 | 7 个：`assets_dir` / `cache_dir` / `font_dir` / `download` / `migrate_tree` / `ASSETS_DIR` / `CACHE_DIR` | `net` |
 | `net.py` | 请求原语：三镜像回退、超时、重试、ETag 条件请求。只发请求不写文件，失败只抛 `FetchError`（`RuntimeError` 的子类） | 5 个：`FetchError` / `mirror_urls` / `request_bytes` / `request_text` / `probe_etag` | 无 |
 | `settings.py` | 一次指令内的配置快照；显示上限与运行旋钮（时效、条数、抽数修改上限）的唯一出口 | 37 个：`Settings` / 各默认值与取值范围常量 | 无 |
 
@@ -85,7 +85,7 @@
 | 模块 | 做什么 | 关键入口 |
 |---|---|---|
 | `__init__.py` | 出图包的门面：元素表、素材、立绘缓存、光效、文字、合成 | `Renderer` / `Assets` / `PortraitStore` / `CardItem` |
-| `assets.py` | 按需读 `resources/ark/ui/` 的贴图与 `resources/ark/fonts/` 的字体 | `Assets` |
+| `assets.py` | 按需读 `resources/ark/ui/` 的贴图；字体先找 `<data>/assets/fonts/`，再退回包内 | `Assets` |
 | `layout.py` | 参数表：画布、卡片、立绘、星级条、光效、单抽元素表 | 版面常量与 `Layout` |
 | `draw.py` | 十连画一排压叠竖卡；单抽按元素表画一张大图 | `Renderer` 的绘制方法 |
 | `effects.py` | 程序生成的光效与图层：混合模式、着色、渐变、暗角、碎光 | 光效函数 |
@@ -114,7 +114,7 @@
 | 模块 | 做什么 | 关键入口 |
 |---|---|---|
 | `__init__.py` | 十连结果图的门面，照抄 hsr.wishsimulator.app 的结果页 | `Renderer` / `CardItem` |
-| `assets.py` | 随包资源与下载下来的图：只读 `resources/hsr/`；卡面写 `assets/hsr/`，小图标写 `cache/hsr/` | `Assets`（共用实例 `STORE`） |
+| `assets.py` | 随包资源与下载下来的图：只读 `resources/hsr/`；卡面写 `assets/hsr/`，小图标写 `cache/hsr/`；字体读 `<data>/assets/fonts/` 再退回包内，链首缺字时整槽换链 | `Assets`（共用实例 `STORE`）／`verify_text_coverage` |
 | `layout.py` | 版面常量，逐条抄自参考站点的样式表 | 版面常量 |
 | `draw.py` | 渐变、光效、单卡、拼版 | 绘制函数 |
 | `text.py` | 字体加载与两处对齐细节 | `draw_text` |
@@ -129,4 +129,4 @@
 | `cli.py` | 拆一条指令为「游戏 + 动作 + 参数」，分发会话，合并帮助 | 只经 `games/` 注册表认识游戏，不 import 具体游戏包 |
 | `help.py` | 与游戏无关的通用入口清单 | 不写某一款游戏的规则 |
 | `updater.py` | 定时刷新调度：到点调用各游戏的 `refresh()` | 不读任何游戏数据 |
-| `font_fill.py` | 按 `fonts.json` 补齐缺失字体 | 只补链尾，不动用户的首选顺序 |
+| `font_fill.py` | 按 `fonts.json` 把缺的字体补到 `<data>/assets/fonts/`，包内已有的拷一次，文件头不是字体就丢弃 | 只补链尾，不动用户的首选顺序 |

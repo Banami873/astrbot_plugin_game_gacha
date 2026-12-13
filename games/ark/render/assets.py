@@ -1,7 +1,9 @@
-"""素材装载：把 `resources/ark/ui/` 的贴图与 `resources/ark/fonts/` 的字体按需读进来。
+"""素材装载：把 `resources/ark/ui/` 的贴图与字体按需读进来。
 
-只读随包资源，不触网、不写文件。读不到或文件坏了返回 `None`，由绘制层决定「少画
-这一块」还是「画占位」——素材缺失不该让整次出图失败（见 `docs/ARCHITECTURE.md` 第二节）。
+贴图只读随包资源，不触网、不写文件。字体先看运行时目录 `<data>/assets/fonts/`，再退回
+包内那几份——字体是运行产物，下载与用户自备都落在数据目录（见 `font_fill`）。读不到或
+文件坏了返回 `None`，由绘制层决定「少画这一块」还是「画占位」——素材缺失不该让整次出图
+失败（见 `docs/ARCHITECTURE.md` 第二节）。
 
 贴图是游戏原包里的 UI 素材，文件名与参考实现的素材目录一致，方便对着游戏资源对账。
 """
@@ -13,6 +15,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
+from ....core import assets as core_assets
 from . import effects, layout
 
 PLUGIN_DIR = Path(__file__).resolve().parents[3]
@@ -38,21 +41,43 @@ class Assets:
 
     Args:
         resources_dir: 资源根目录，其下需有 `ui/` 与 `fonts/`；为空时取插件自带的 `resources/ark`。
+        data_dir: 插件数据目录；给了就先在它的 `assets/fonts/` 找字体，找不到再退回包内。
+            离线工具不传，只读包内那几份。
 
     同一次出图里多张元素会用到同一张贴图、同一号字，缓存让每个文件只读一次。
     """
 
-    def __init__(self, resources_dir: Path | str | None = None):
+    def __init__(
+        self,
+        resources_dir: Path | str | None = None,
+        data_dir: Path | str | None = None,
+    ):
         """建好仓库，各类缓存在首次取用时才填充。"""
         base = Path(resources_dir) if resources_dir else PLUGIN_DIR / "resources" / "ark"
         self.ui_dir = base / "ui"
         self.font_dir = base / "fonts"
+        self.data_font_dir = core_assets.font_dir(data_dir) if data_dir else None
         self._images: dict[str, Image.Image | None] = {}
         self._fonts: dict[tuple[str, int], ImageFont.FreeTypeFont] = {}
         self._glyph_cache: dict[tuple[int, str], bool] = {}
         self._generated: dict[tuple, Image.Image] = {}
         self._camp_map: dict[str, str] | None = None
         self._font_map: dict | None = None
+
+    @property
+    def font_dirs(self) -> list[Path]:
+        """按优先级排的字体目录：运行时 → 包内本游戏 → 包内共享。
+
+        Returns:
+            目录列表，前面的优先。运行时目录没给时从包内开始。
+        """
+        dirs: list[Path] = []
+        if self.data_font_dir is not None:
+            dirs.append(self.data_font_dir)
+        dirs.append(self.font_dir)
+        # resources/ark/fonts 的上两级是 resources/，两款游戏共享的字体放在它下面的 fonts/。
+        dirs.append(self.font_dir.parent.parent / "fonts")
+        return dirs
 
     # ---- 贴图 ------------------------------------------------------------
 
@@ -272,6 +297,7 @@ class Assets:
             真实存在的字体文件路径，按配置顺序排列；一个都不存在时返回空列表。
 
         配置值可以是单个字符串，也可以是有序列表（回退链）。只返回存在的文件，缺一个不让整条链失效。
+        相对路径按 `font_dirs` 的顺序找：运行时目录优先，其次包内。
         """
         cfg = self._load_font_map()
         names: object = cfg["slots"].get(slot, cfg["default"])
@@ -284,10 +310,15 @@ class Assets:
             if not name:
                 continue
             p = Path(name).expanduser()
-            if not p.is_absolute():
-                p = self.font_dir / p
-            if p.is_file():
-                chain.append(p)
+            if p.is_absolute():
+                if p.is_file():
+                    chain.append(p)
+                continue
+            for base in self.font_dirs:
+                candidate = base / p
+                if candidate.is_file():
+                    chain.append(candidate)
+                    break
         return chain
 
     def fonts(self, size: int, slot: str = "default") -> list[ImageFont.FreeTypeFont]:

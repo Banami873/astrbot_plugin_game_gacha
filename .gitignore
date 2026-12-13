@@ -213,7 +213,7 @@ __marimo__/
 cache/
 data/
 
-# ---- 字体：不随库分发，运行时下载（计划中）。
+# ---- 字体：不随库分发，运行时下载到 <plugin_data>/assets/fonts/（两款游戏共用）。
 # fonts.json 里的字体链在缺文件时逐级兜底，克隆后出图不会崩、只是没字。
 *.ttf
 *.otf
@@ -227,6 +227,7 @@ data/
 #   * 缺 path_icons PNG：出图没有命途徽章（Pillow 没有 SVG 解码器，只能靠本机
 #     Chrome 光栅化，运行时补不出来）。
 # 因此 `resources/hsr/ui/` 的 *.json（四份映射）、warp-bg.webp 与 path_icons/*.png
-# 全部入库；只有字体仍出库，由运行时 font_fill 按 fonts.json 的 sources 补齐。
+# 全部入库；只有字体仍出库，由运行时 font_fill 按 fonts.json 的 sources 补到
+# <plugin_data>/assets/fonts/。
 # write_json 落盘时的半截文件，不入库。
 resources/hsr/ui/*.tmp
