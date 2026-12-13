@@ -181,8 +181,8 @@ commands=13 tables=15 snapshot=ok
 | `newbie_bonus` | 30 | 新人礼发放抽数 |
 | `global_free` | 关 | 所有抽卡不消耗抽数 |
 | `warehouse_page_size` | 12 | 仓库每页显示上限，两个游戏共用，1–100 之间 |
-| `preview_limit` | 25 | `/历史卡池` 不带参数时最多列几条，1–100 之间 |
-| `category_limit` | 50 | 按「年份+类别」看历史卡池时最多列几条，1–100 之间 |
+| `preview_limit` | 25 | `/历史卡池` 不带参数时的显示条数上限，1–100 之间 |
+| `category_limit` | 50 | 按「年份+类别」看历史卡池时的显示条数上限，1–100 之间 |
 | `max_adjust` | 100000 | `/抽数修改` 单次加减上限，1–999999999 之间 |
 | `check_times` | `04:00,12:00` | 每日检查更新时刻 |
 | `allow_network` | 开 | 允许联网 |
@@ -210,7 +210,7 @@ commands=13 tables=15 snapshot=ok
 | `enabled` | 关 | 允许一次多抽 |
 | `max` | 10 | 多抽次数上限，1–100 之间 |
 | `text` | 开 | 多抽时只回复文字摘要 |
-| `summary_limit` | 8 | 多抽摘要里次高星最多列几条，1–100 之间 |
+| `summary_limit` | 8 | 多抽摘要里次高星列出的条数上限，1–100 之间 |
 <!-- END config:multi_pull -->
 
 `history`（历史卡池）：
