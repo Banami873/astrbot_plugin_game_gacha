@@ -45,7 +45,14 @@ AstrBot 插件：明日方舟 + 星穹铁道抽卡模拟器。两个游戏各一
   发版只是打 tag，没有单独的发布分支。
 - 一次提交改得完、中间态不红 → 直接提 `master`。要多次提交且中间态跑不起来（新功能、重构、
   换数据源、改出图）→ 从 `master` 开 `dev/<主题>`（如 `dev/snapshot-layers`），合回后即删。
-- 合回 `master`：`git rebase master` 后 `git merge --ff-only`。没推送过的分支才 rebase，推过就 `--no-ff` 合并。
+- 合回 `master`：先逐个检查 dev 的中间提交能不能单独跑起来的两层意思——测试要绿，说出去的
+  话也要做到：schema 列出的键、帮助或 README 写的行为，对应的业务代码和测试得在同一个提交里。
+  只说出没做到（例如配置的基本结构提交里面板能改、业务还不读）算不可跑。
+  每个中间提交都能跑 → `git rebase master` 后 `git merge --ff-only`，保留细历史。
+  有中间提交不可跑 → 只把最后的结果合进 `master`：在 dev 上 `git reset --soft <base>` 重提
+  一个提交（消息写最后做成了什么），再走 ff-only；或 `git merge --squash` 后提交。别把半成品
+  提交留在 `master` 上——那是常驻可跑线，历史里每个提交都得能单独跑起来。
+  没推送过的分支才 rebase 或 soft reset，推过就 `--no-ff` 合并完整历史。
 - 版本号到发版才定，按语义化版本看改动性质（对外契约变 → minor，只动内部 → patch）；分支名不带版本号。
 - 提交信息 `type(scope): 中文主题`。type 只取 feat / fix / docs / refactor / test / chore；scope 可省，
   写了就填模块名（`hsr` / `core` / `render` 这种）；主题一句话讲清改了什么。
