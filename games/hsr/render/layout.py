@@ -153,20 +153,26 @@ SINGLE_INFO_W = 0.30 * VW             # .info{width:30%}
 SINGLE_INFO_LEFT = 0.12 * VW
 SINGLE_INFO_TOP = 0.53 * VH           # 量测中心 ≈53.3%
 SINGLE_INFO_PAD = 0.025 * VW
-SINGLE_LEFT_W = 0.055 * VW            # 命途徽章列
-SINGLE_RIGHT_GAP = 0.018 * VW         # 徽章列 → 名字
-SINGLE_BAND_PAD_V = 0.007 * VW        # 条内上下留白
-SINGLE_BAND_PAD_X = 0.012 * VW        # 条右端留白
-SINGLE_NAME_GAP = 0.004 * VW          # 名字 → 星级
+
+# 站点这套字号是照着 1920 宽的截图量的，原尺寸在群聊里缩到一半就认不出名字。
+# 整块信息条（字号、留白、徽章列、小签）一起乘这个倍数：比例仍与站点一致，只是整体变大。
+# 单纯放大字号会让条高追上文字、徽章挤到名字上，所以这几个互相咬合的尺寸一起动。
+SINGLE_INFO_SCALE = 1.5
+
+SINGLE_LEFT_W = 0.055 * VW * SINGLE_INFO_SCALE   # 命途徽章列
+SINGLE_RIGHT_GAP = 0.018 * VW * SINGLE_INFO_SCALE  # 徽章列 → 名字
+SINGLE_BAND_PAD_V = 0.007 * VW * SINGLE_INFO_SCALE  # 条内上下留白
+SINGLE_BAND_PAD_X = 0.012 * VW * SINGLE_INFO_SCALE  # 条右端留白
+SINGLE_NAME_GAP = 0.004 * VW * SINGLE_INFO_SCALE   # 名字 → 星级
 SINGLE_BADGE_R = 0.78                 # 徽章高 / 条高
-SINGLE_CHIP_GAP = 0.012 * VW          # 条 → 黑底小签
-SINGLE_CHIP_H = 0.021 * VW            # 小签高
+SINGLE_CHIP_GAP = 0.012 * VW * SINGLE_INFO_SCALE   # 条 → 黑底小签
+SINGLE_CHIP_H = 0.021 * VW * SINGLE_INFO_SCALE     # 小签高
 SINGLE_CHIP_ICON_R = 0.62             # 小签内徽章高 / 签高
-SINGLE_NAME_FS = 0.020 * VW
-SINGLE_NAME_PAD_B = 0.001 * VW
-SINGLE_STAR_FS = 0.011 * VW
-SINGLE_PATH_FS = 0.0125 * VW
-SINGLE_PATH_ICON_FS = 0.016 * VW
+SINGLE_NAME_FS = 0.020 * VW * SINGLE_INFO_SCALE
+SINGLE_NAME_PAD_B = 0.001 * VW * SINGLE_INFO_SCALE
+SINGLE_STAR_FS = 0.011 * VW * SINGLE_INFO_SCALE
+SINGLE_PATH_FS = 0.0125 * VW * SINGLE_INFO_SCALE
+SINGLE_PATH_ICON_FS = 0.016 * VW * SINGLE_INFO_SCALE
 SINGLE_LEFT_ICON_R = 0.90             # .left img{width:90%}
 
 # 单抽光锥的 layer 用的不是 small 那套尺寸（LightCones.svelte 的 :not(.small)）

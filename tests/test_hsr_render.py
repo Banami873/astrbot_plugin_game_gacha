@@ -371,6 +371,26 @@ def test_single_page_follows_site_css(render, monkeypatch):
     assert draw.compose_single([item]).size == (1920, 1080)
 
 
+def test_single_info_scales_text_together(render):
+    """信息条整体乘 `SINGLE_INFO_SCALE`：字号、徽章列与小签同步放大，比例仍按站点。
+
+    条高、条宽、徽章与小签的尺寸都由这几个值算出来，只改其中一个就会错位，
+    所以这里一次核完同乘的那一组。
+    """
+    layout = render.layout
+    scale = layout.SINGLE_INFO_SCALE
+    assert scale == 1.5
+    vw = layout.VW
+    assert layout.SINGLE_NAME_FS == pytest.approx(0.020 * vw * scale)
+    assert layout.SINGLE_STAR_FS == pytest.approx(0.011 * vw * scale)
+    assert layout.SINGLE_PATH_FS == pytest.approx(0.0125 * vw * scale)
+    assert layout.SINGLE_LEFT_W == pytest.approx(0.055 * vw * scale)
+    assert layout.SINGLE_CHIP_H == pytest.approx(0.021 * vw * scale)
+    # 位置不动，只有尺寸变：起点仍是站点量出来的 12% 与 53%。
+    assert round(layout.SINGLE_INFO_LEFT, 1) == round(0.12 * vw, 1)
+    assert round(layout.SINGLE_INFO_TOP, 1) == round(0.53 * layout.VH, 1)
+
+
 def test_offline_keeps_only_cache(render, monkeypatch, tmp_path):
     """allow_network=false 时不下载：缓存没有就返回 None，由占位兜住。"""
     assets = render.assets
