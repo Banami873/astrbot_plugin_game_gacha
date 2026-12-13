@@ -146,7 +146,9 @@ def _open_choice(rt, key, pool_id: str, stage: str, six=(), five=()) -> str:
         kind="choice",
         label=ARK_CHOICE_LABEL,
         reopen=ARK_CHOICE_REOPEN,
-        expires=session_mod.new_expiry(),
+        expires=session_mod.new_expiry(
+            ttl=settings_module.Settings.of(shell).session_ttl
+        ),
         stage=stage,
         pool_id=pool_id,
         payload={"six": tuple(six), "five": tuple(five)},
@@ -262,11 +264,13 @@ async def cmd_history(rt, event: AstrMessageEvent, args: Sequence[str] | None = 
         text = history_view.render_category(
             index, year, category, game_word=rt.prefix, sandbox=in_sandbox,
             browse=True, enabled=enabled,
+            category_limit=settings.category_limit,
         )
     else:
         text = history_view.render_page(
             index, year, game_word=rt.prefix, order=history_module.CATEGORY_ORDER,
             sandbox=in_sandbox, browse=True, enabled=enabled,
+            preview_limit=settings.preview_limit,
         )
     yield event.plain_result(text + notice)
 
@@ -591,9 +595,10 @@ async def cmd_adjust_tickets(rt, event: AstrMessageEvent, args: Sequence[str] | 
             f"「{words[0]}」不是整数。用法：/抽数修改 <整数，可为负> [@成员] [历史]"
         )
         return
-    if abs(delta) > economy.MAX_ADJUST:
+    max_adjust = settings_module.Settings.of(rt.shell).max_adjust
+    if abs(delta) > max_adjust:
         yield event.plain_result(
-            f"单次改动不能超过 {economy.MAX_ADJUST}，请分几次发。"
+            f"单次改动不能超过 {max_adjust}，请分几次发。"
         )
         return
 
@@ -606,6 +611,7 @@ async def cmd_adjust_tickets(rt, event: AstrMessageEvent, args: Sequence[str] | 
         platform,
         delta,
         bonus=rt.newbie_bonus,
+        max_adjust=max_adjust,
     )
     label = "你" if who == self_uid else f"成员 {who}"
     if shadow:
@@ -900,6 +906,7 @@ class _ArkPull:
             prepared.pool,
             outcome.contracts,
             prepared.now,
+            warn_seconds=prepared.settings.contract_warn_hours * 3600,
         )
         choice_note = (
             f"本池自选：{choice_line(self.picked[0], self.picked[1], rt.roster.name_of)}"

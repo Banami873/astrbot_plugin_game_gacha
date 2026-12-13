@@ -25,7 +25,11 @@ EXPECTED_CONFIG = {
     "global_free": ("bool", False),
     "multi_pull": ("object", None),
     "history": ("object", None),
+    "timeouts": ("object", None),
     "warehouse_page_size": ("int", 12),
+    "preview_limit": ("int", 25),
+    "category_limit": ("int", 50),
+    "max_adjust": ("int", 100000),
     "check_times": ("string", "04:00,12:00"),
     "allow_network": ("bool", True),
 }
@@ -36,6 +40,12 @@ EXPECTED_ITEMS = {
         "max": ("int", 10),
         "text": ("bool", True),
         "summary_limit": ("int", 8),
+    },
+    "timeouts": {
+        "session_ttl": ("int", 300),
+        "sandbox_ttl": ("int", 600),
+        "render_budget": ("int", 15),
+        "contract_warn_hours": ("int", 72),
     },
     "history": {
         "enabled": ("bool", False),

@@ -42,12 +42,13 @@ def card_item(rt, draft) -> object:
     )
 
 
-def _draw(method, items):
+def _draw(method, items, budget):
     """在出图线程里开一次下载预算，再调用绘制方法。
 
     Args:
         method: `Renderer` 上的绘制方法。
         items: 传给它的一批卡面条目。
+        budget: 本次出图允许为下载等多少秒，由调用方从配置读入。
 
     Returns:
         画好的图。
@@ -56,7 +57,7 @@ def _draw(method, items):
     """
     from ....core import assets as assets_module
 
-    with assets_module.render_scope():
+    with assets_module.render_scope(seconds=budget):
         return method(items)
 
 
@@ -77,13 +78,16 @@ async def render_result_image(rt, drafts, *, single: bool) -> Path | None:
     renderer = getattr(rt, "renderer", None)
     if renderer is None or not getattr(rt, "image_enabled", False):
         return None
+    from ....core import settings as settings_module
+
     items = [card_item(rt, draft) for draft in drafts]
     one = single and len(items) == 1
+    budget = settings_module.Settings.of(rt.shell).render_budget
     try:
         if one:
-            image = await asyncio.to_thread(_draw, renderer.render_single, items[0])
+            image = await asyncio.to_thread(_draw, renderer.render_single, items[0], budget)
         else:
-            image = await asyncio.to_thread(_draw, renderer.render_ten, items)
+            image = await asyncio.to_thread(_draw, renderer.render_ten, items, budget)
         path = await asyncio.to_thread(
             renderer.save, image, prefix="single" if one else "ten"
         )

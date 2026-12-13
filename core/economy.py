@@ -41,7 +41,8 @@ CST = timezone(timedelta(hours=8))
 DEFAULT_SIGNIN_REWARD = 10
 DEFAULT_NEWBIE_BONUS = 30
 
-# 单次改次数的绝对值上限：管理员手滑多打几个 0 时，宁可拒绝也不要发出一百万抽。
+# 单次改次数的默认绝对值上限，与面板 `max_adjust` 的默认值一致。
+# 调用点从配置读入后显式传给 `adjust()`；这里只作纯函数的缺省参数。
 MAX_ADJUST = 100_000
 
 
@@ -215,6 +216,7 @@ def adjust(
     delta: int,
     *,
     bonus: int = DEFAULT_NEWBIE_BONUS,
+    max_adjust: int = MAX_ADJUST,
 ) -> AdjustResult:
     """加或减抽数，余额不会变成负数。
 
@@ -227,15 +229,16 @@ def adjust(
         platform: 平台标识。
         delta: 改动量，正数加、负数减。
         bonus: 顺带建号时发的新人礼抽数。
+        max_adjust: 单次改动的绝对值上限，由调用方从配置读入。
 
     Returns:
         `AdjustResult`，其中 `applied` 是实际改动量，扣到 0 就停。
 
     Raises:
-        ValueError: `abs(delta)` 超过 `MAX_ADJUST`，防止管理员多打一个 0。
+        ValueError: `abs(delta)` 超过 `max_adjust`，防止管理员多打一个 0。
     """
-    if abs(delta) > MAX_ADJUST:
-        raise ValueError(f"单次改动绝对值不能超过 {MAX_ADJUST}")
+    if abs(delta) > max_adjust:
+        raise ValueError(f"单次改动绝对值不能超过 {max_adjust}")
     ensure_user(store, uid, platform, bonus=bonus)
     applied, tickets = store.change_tickets(uid, platform, delta)
     return AdjustResult(applied=applied, tickets=tickets)

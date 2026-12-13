@@ -23,6 +23,7 @@ from astrbot.api.event import AstrMessageEvent
 
 from ..core import sandbox, saves
 from ..core import session as session_mod
+from ..core import settings as settings_module
 
 __all__ = [
     "Args",
@@ -259,7 +260,9 @@ def open_session(shell, key: tuple[str, str], spec: Spec, tab: str, page: int) -
         kind=KIND,
         label=spec.label,
         reopen=spec.reopen,
-        expires=session_mod.new_expiry(),
+        expires=session_mod.new_expiry(
+            ttl=settings_module.Settings.of(shell).session_ttl
+        ),
         tab=tab,
         page=page,
     )
@@ -316,7 +319,9 @@ async def handle_free_text(
 
     consume(event)
     current.tab, current.page = tab, page
-    current.expires = session_mod.new_expiry()
+    current.expires = session_mod.new_expiry(
+        ttl=settings_module.Settings.of(shell).session_ttl
+    )
     yield event.plain_result(render(tab, page))
 
 

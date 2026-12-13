@@ -40,7 +40,8 @@ from .store import LimitedDelta, PullCommit
 # 把外壳拖进业务模块。
 _LOG = "[astrbot_plugin_game_gacha]"
 
-# 契约失效提醒的提前量：池剩余不到 3 天时结果页带失效时刻。
+# 契约失效提醒的默认提前量（秒），与面板 `timeouts.contract_warn_hours` 的默认值一致。
+# 调用点从配置读入后转成秒传进 `contract_display()`；这里只作纯函数的缺省参数。
 CONTRACT_WARN_SECONDS = 3 * 86400
 
 
@@ -229,7 +230,13 @@ def limited_delta(pool, batch: Batch, times: int, per_pull: int) -> LimitedDelta
     )
 
 
-def contract_display(reward_rules, pool, contracts: int, now: int) -> tuple[int | None, str]:
+def contract_display(
+    reward_rules,
+    pool,
+    contracts: int,
+    now: int,
+    warn_seconds: int = CONTRACT_WARN_SECONDS,
+) -> tuple[int | None, str]:
     """限定池在结果页上要显示的契约信息。
 
     Args:
@@ -237,10 +244,11 @@ def contract_display(reward_rules, pool, contracts: int, now: int) -> tuple[int 
         pool: 池对象。
         contracts: 本批落库之后的契约数。
         now: 当前时刻（Unix 时间戳）。
+        warn_seconds: 剩余不到多少秒时附上失效时刻，由调用方从配置读入；0 表示不提醒。
 
     Returns:
-        `(契约数, 失效时刻文案)`；非限定池返回 `(None, "")`。失效时刻只在池剩余不到 3 天时
-        给出，其余为空串。
+        `(契约数, 失效时刻文案)`；非限定池返回 `(None, "")`。失效时刻只在池剩余不到
+        `warn_seconds` 时给出，其余为空串。
 
     非限定池用 None 而不是 0：`render_pulls` 据此决定加不加契约行，传 0 会让每个常驻池的
     结果底部都挂一句「寻访数据契约 0 份」，读起来像功能坏了。离得远的时候提前提醒也没人
@@ -250,7 +258,7 @@ def contract_display(reward_rules, pool, contracts: int, now: int) -> tuple[int 
         return None, ""
     left = pool.end_time - now
     expiry = ""
-    if 0 < left <= CONTRACT_WARN_SECONDS:
+    if warn_seconds > 0 and 0 < left <= warn_seconds:
         expiry = datetime.fromtimestamp(pool.end_time, pool_module.CST).strftime(
             "%m-%d %H:%M"
         )

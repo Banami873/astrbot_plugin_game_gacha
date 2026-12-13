@@ -9,6 +9,8 @@
 
 只在内存：进程重启就没了。TTL 600 秒——够连抽几轮，又不至于让人第二天还在沙盒里。
 
+默认存活 600 秒，管理员可在面板改；每次进入与抽卡后续期都按当时的配置算。
+
 沙盒有自己的**临时存档**（一份独立 SQLite 库，从空库起步、不复制主档）：抽卡照常走完整的
 commit 流程，水位、契约、仓库、副产物全部真实累加，只是写进临时库而不是主库。退出 / 超时 /
 卸载时删库，主档一行不碰；沙盒里看仓库列出的就是本局抽到的东西。`core` 不认识任何游戏的
@@ -44,6 +46,7 @@ __all__ = [
     "touch",
 ]
 
+# 默认存活秒数，与面板 `timeouts.sandbox_ttl` 的默认值一致。每次进入与续期按配置读。
 TTL_SECONDS = 600.0
 
 
@@ -242,7 +245,9 @@ def enter(shell, key: tuple[str, str], *, explicit: bool = False) -> None:
         explicit: 玩家显式发指令进入时传 True。配置档位自动开时传 False，这类沙盒
             抽当期池会自动退出，见 `is_explicit()`。
     """
-    table(shell)[key] = time.monotonic() + TTL_SECONDS
+    from .settings import Settings
+
+    table(shell)[key] = time.monotonic() + Settings.of(shell).sandbox_ttl
     if explicit:
         _explicit(shell).add(key)
     else:
@@ -270,7 +275,9 @@ def touch(shell, key: tuple[str, str]) -> None:
         key: `(uid, platform)` 二元组。不在沙盒里时什么也不做。
     """
     if active(shell, key):
-        table(shell)[key] = time.monotonic() + TTL_SECONDS
+        from .settings import Settings
+
+        table(shell)[key] = time.monotonic() + Settings.of(shell).sandbox_ttl
 
 
 def drop(shell, key: tuple[str, str]) -> None:

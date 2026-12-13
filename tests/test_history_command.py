@@ -253,10 +253,23 @@ class TestYearPage:
         assert "沙盒：/沙盒" in text
 
     def test_preview_is_capped_per_group(self, opened, index_of):
-        """每组最多 5 条——年份页是目录，不是清单。"""
+        """每组最多 25 条——年份页是目录，不是清单。"""
         year = index_of(opened, "ark").years()[0]
         text = _ask(opened, "ark", [str(year)])
-        assert 0 < text.count("\n · ") <= 5 * len(index_of(opened, "ark").counts(year))
+        assert 0 < text.count("\n · ") <= 25 * len(index_of(opened, "ark").counts(year))
+
+    def test_preview_limit_comes_from_config(self, make_plugin, index_of):
+        """`preview_limit` 改小之后每组跟着少列，数量由配置决定。"""
+        plugin = make_plugin(
+            history={"enabled": True, "scope_ark": "all"}, preview_limit=1
+        )
+        index = index_of(plugin, "ark")
+        year = index.years(browse=True)[0]
+        text = _ask(plugin, "ark", [str(year)])
+        groups = [word for word in index.counts(year) if index.by_year(year, word, browse=True)]
+        assert 0 < text.count("\n · ") <= len(groups)
+        if any(len(index.by_year(year, word, browse=True)) > 1 for word in groups):
+            assert "只列前 1" in text
 
     def test_empty_year_points_at_the_latest_one(self, opened, index_of):
         index = index_of(opened, "ark")
@@ -277,6 +290,21 @@ class TestCategoryPage:
         assert f"【历史卡池 · 方舟 · {year} · 限定】{len(entries)} 个" in text
         assert entries[0].name in text
         assert f"回年份页：/历史卡池 方舟 {year}" in text
+
+    def test_category_limit_comes_from_config(self, make_plugin, index_of):
+        """`category_limit` 改小之后类别页跟着少列。"""
+        plugin = make_plugin(
+            history={"enabled": True, "scope_ark": "all"}, category_limit=1
+        )
+        index = index_of(plugin, "ark")
+        year = index.latest_year("限定")
+        entries = index.by_year(year, "限定", browse=True)
+        if len(entries) < 2:
+            pytest.skip("数据里这一类不足 2 个池，截断用例没意义")
+        text = _ask(plugin, "ark", [str(year), "限定"])
+        assert f"还有 {len(entries) - 1} 条未显示" in text
+        assert entries[0].name in text
+        assert entries[1].name not in text
 
     def test_word_order_does_not_matter(self, opened, index_of):
         """顺序随玩家：`限定 2024` 与 `2024 限定` 等价。"""
@@ -299,6 +327,18 @@ class TestCategoryPage:
 
 
 class TestSandbox:
+    def test_ttl_comes_from_config(self, make_plugin, pkg):
+        """沙盒有效期按配置算：改小之后很快到期。"""
+        plugin = make_plugin(timeouts={"sandbox_ttl": 15})
+        sandbox = pkg("core.sandbox")
+        key = (UID, PLATFORM)
+        sandbox.drop(plugin, key)
+        sandbox.enter(plugin, key)
+        now = time.monotonic()
+        assert sandbox.active(plugin, key, now=now) is True
+        assert sandbox.active(plugin, key, now=now + 16) is False
+        sandbox.drop(plugin, key)
+
     def test_two_calls_toggle(self, opened, pkg):
         sandbox = pkg("core.sandbox")
         key = (UID, PLATFORM)

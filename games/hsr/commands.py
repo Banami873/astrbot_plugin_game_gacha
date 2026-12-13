@@ -133,6 +133,7 @@ async def cmd_history(rt, event: AstrMessageEvent, args: Sequence[str] | None = 
         text = history_view.render_category(
             index, year, category, game_word=rt.prefix, sandbox=in_sandbox,
             browse=True, enabled=enabled,
+            category_limit=settings.category_limit,
         )
     else:
         text = history_view.render_page(
@@ -142,6 +143,7 @@ async def cmd_history(rt, event: AstrMessageEvent, args: Sequence[str] | None = 
             order=history_module.CATEGORY_ORDER,
             sandbox=in_sandbox,
             browse=True, enabled=enabled,
+            preview_limit=settings.preview_limit,
         )
     yield event.plain_result(text + notice)
 
@@ -220,8 +222,9 @@ async def cmd_adjust_tickets(rt, event: AstrMessageEvent, args: Sequence[str] | 
             f"「{words[0]}」不是整数。用法：/抽数修改 星铁 <整数，可为负> [@成员] [历史]"
         )
         return
-    if abs(delta) > economy.MAX_ADJUST:
-        yield event.plain_result(f"单次改动不能超过 {economy.MAX_ADJUST}，请分几次发。")
+    max_adjust = settings_module.Settings.of(rt.shell).max_adjust
+    if abs(delta) > max_adjust:
+        yield event.plain_result(f"单次改动不能超过 {max_adjust}，请分几次发。")
         return
 
     self_uid, platform = rt.shell._identity(event)
@@ -233,6 +236,7 @@ async def cmd_adjust_tickets(rt, event: AstrMessageEvent, args: Sequence[str] | 
         platform,
         delta,
         bonus=rt.newbie_bonus,
+        max_adjust=max_adjust,
     )
     label = "你" if who == self_uid else f"成员 {who}"
     if shadow:
@@ -501,7 +505,9 @@ def _open_claim(rt, key: tuple[str, str], item_id: str) -> str:
         kind=CLAIM_KIND,
         label=CLAIM_LABEL,
         reopen=CLAIM_REOPEN,
-        expires=session_mod.new_expiry(),
+        expires=session_mod.new_expiry(
+            ttl=settings_module.Settings.of(rt.shell).session_ttl
+        ),
         stage=CLAIM_PICK,
         payload={"item": item_id},
     )
@@ -549,7 +555,9 @@ def _open_star_invite(rt, key) -> str:
         kind=STAR_INVITE_KIND,
         label=STAR_INVITE_LABEL,
         reopen=STAR_INVITE_REOPEN,
-        expires=session_mod.new_expiry(),
+        expires=session_mod.new_expiry(
+            ttl=settings_module.Settings.of(rt.shell).session_ttl
+        ),
     )
     return session_mod.takeover_note(session_mod.open(rt.shell, key, new))
 
@@ -666,12 +674,13 @@ async def on_star_invite_free_text(rt, event, current):
     size = views.STAR_INVITE_SIZE
     ids, error = _resolve_ids(tokens, allowed)
     _consume(event)
+    ttl = settings_module.Settings.of(rt.shell).session_ttl
     if error:
-        current.expires = session_mod.new_expiry()
+        current.expires = session_mod.new_expiry(ttl=ttl)
         yield event.plain_result(views.render_star_invite_bad(error, f"{len(tokens)} 位"))
         return
     if len(ids) != size:
-        current.expires = session_mod.new_expiry()
+        current.expires = session_mod.new_expiry(ttl=ttl)
         gap = f"还差 {size - len(ids)} 位" if len(ids) < size else f"多了 {len(ids) - size} 位"
         yield event.plain_result(
             views.render_star_invite_bad(
@@ -789,7 +798,9 @@ async def on_free_text(rt, event, current):
         _consume(event)
         if not item:
             # 从菜单进来的会话还没选人：说清下一步，别把会话收掉（收掉就得重发指令）。
-            current.expires = session_mod.new_expiry()
+            current.expires = session_mod.new_expiry(
+                ttl=settings_module.Settings.of(rt.shell).session_ttl
+            )
             yield event.plain_result("还没选人，先回一个序号（1–N），如「2」。")
             return
         yield event.plain_result(_claim(rt, key, item))

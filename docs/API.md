@@ -180,8 +180,9 @@ HISTORY_WORD / DIVIDER / CATEGORY_LIMIT / PREVIEW_LIMIT
 Settings   # of(shell) 取得快照；字段与 _conf_schema.json 的项一一对应
 ```
 
-两处显示上限共用这份快照：`warehouse_page_size`（默认 12）与 `multi_pull.summary_limit`
-（默认 8），都夹到 1–100，非法值回落默认。别在各游戏里另写常量。
+显示上限与运行旋钮共用这份快照：`warehouse_page_size`、`multi_pull.summary_limit`、
+`preview_limit`、`category_limit`、`max_adjust` 与 `timeouts` 里的四项，默认值与夹取边界见
+`docs/OPERATIONS.md`。别在各游戏里另写常量。
 
 `SAVE_MODES` / `TICKET_MODES` / `SCOPES` 与若干 `DEFAULT_*`、`MAX_*` 常量也在 `__all__` 里。
 

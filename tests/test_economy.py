@@ -110,6 +110,13 @@ class TestAdjust:
         with pytest.raises(ValueError):
             economy_mod.adjust(store, UID, PLATFORM, -100_001)
 
+    def test_max_adjust_comes_from_the_caller(self, economy_mod, store):
+        """上限由调用方传进来：调大之后原来被拒的改动可以通过。"""
+        result = economy_mod.adjust(store, UID, PLATFORM, 100_001, max_adjust=200_000)
+        assert result.applied == 100_001
+        with pytest.raises(ValueError):
+            economy_mod.adjust(store, UID, PLATFORM, 100_001, max_adjust=100_000)
+
 
 class TestLocalDay:
     """签到按 UTC+8 自然日判定，不跟随机器时区。"""

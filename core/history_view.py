@@ -33,8 +33,8 @@ __all__ = [
     "warnings_line",
 ]
 
-PREVIEW_LIMIT = 5
-CATEGORY_LIMIT = 20
+PREVIEW_LIMIT = 25
+CATEGORY_LIMIT = 50
 DIVIDER = "━━━━━━━━━━"
 
 # 抽历史池的关键字。两个游戏的 `pull` 与 `/抽数修改` 都认它，所以放在这里——
@@ -278,10 +278,11 @@ def render_page(
     sandbox: bool = False,
     browse: bool = False,
     enabled: bool = True,
+    preview_limit: int = PREVIEW_LIMIT,
 ) -> str:
     """年份页。
 
-    每组先列 `PREVIEW_LIMIT` 条与总数，末尾给抽法、缩小范围与翻年。
+    每组先列 `preview_limit` 条与总数，末尾给抽法、缩小范围与翻年。
 
     Args:
         index: 游戏侧的历史索引，需有 `by_year` / `years` / `listed` / `entries`。
@@ -291,6 +292,7 @@ def render_page(
         sandbox: 这人是否在沙盒里，决定页尾是否带沙盒状态。
         browse: 按全部候选算，还是只按范围内可抽的算。
         enabled: 历史池总开关，关着时只标注「仅查看」。
+        preview_limit: 每组先列几条，由调用方从配置传入。
 
     Returns:
         多行文本。这一年一个池都没有时转给 `render_empty_year()`。
@@ -306,10 +308,10 @@ def render_page(
             continue
         shown_any = True
         lines.append(f"{category} {len(entries)}")
-        for entry in entries[:PREVIEW_LIMIT]:
+        for entry in entries[:preview_limit]:
             lines.append(_line(entry, _state(index, entry, enabled)))
-        if len(entries) > PREVIEW_LIMIT:
-            lines.append(f" …（只列前 {PREVIEW_LIMIT}）")
+        if len(entries) > preview_limit:
+            lines.append(f" …（只列前 {preview_limit}）")
     if not shown_any:
         return render_empty_year(index, year, game_word, browse=browse, enabled=enabled)
 
@@ -341,8 +343,9 @@ def render_category(
     sandbox: bool = False,
     browse: bool = False,
     enabled: bool = True,
+    category_limit: int = CATEGORY_LIMIT,
 ) -> str:
-    """类别页：该年该类全部，最多 `CATEGORY_LIMIT` 条。
+    """类别页：该年该类全部，最多 `category_limit` 条。
 
     Args:
         index: 游戏侧的历史索引。
@@ -352,6 +355,7 @@ def render_category(
         sandbox: 这人是否在沙盒里。
         browse: 按全部候选算，还是只按范围内可抽的算。
         enabled: 历史池总开关。
+        category_limit: 最多列几条，由调用方从配置传入。
 
     Returns:
         多行文本；该类为空时转给 `render_empty_year()`。
@@ -365,10 +369,10 @@ def render_category(
         _head(index, year, game_word, category, browse=browse, enabled=enabled),
         DIVIDER,
     ]
-    for entry in entries[:CATEGORY_LIMIT]:
+    for entry in entries[:category_limit]:
         lines.append(_line(entry, _state(index, entry, enabled)))
-    if len(entries) > CATEGORY_LIMIT:
-        lines.append(f"还有 {len(entries) - CATEGORY_LIMIT} 条未显示")
+    if len(entries) > category_limit:
+        lines.append(f"还有 {len(entries) - category_limit} 条未显示")
     drawable = _drawable(index, entries, enabled)
     lines.extend(_foot(index, entries, game_word, enabled=enabled, browse=browse))
     lines.append(f"回年份页：/历史卡池 {game_word} {year}")

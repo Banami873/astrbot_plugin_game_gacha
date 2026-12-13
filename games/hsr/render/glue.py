@@ -222,12 +222,13 @@ def card_items(rt, pulled) -> list[CardItem]:
     return items
 
 
-def _draw(method, items):
+def _draw(method, items, budget):
     """在出图线程里开一次下载预算，再调用绘制方法。
 
     Args:
         method: `Renderer` 上的绘制方法。
         items: 传给它的一批卡面条目。
+        budget: 本次出图允许为下载等多少秒，由调用方从配置读入。
 
     Returns:
         画好的图。
@@ -236,7 +237,7 @@ def _draw(method, items):
     """
     from ....core import assets as core_assets
 
-    with core_assets.render_scope():
+    with core_assets.render_scope(seconds=budget):
         return method(items)
 
 
@@ -255,6 +256,7 @@ async def render_result_image(rt, pool, pulled) -> Path | None:
         图片路径；出图关闭或失败时返回 None。
     """
     # 惰性取池型常量：离线出图不该为了两个字符串把 PoolBase 整条依赖链拉进来。
+    from ....core import settings as settings_module
     from ..pools import CONE_KINDS, KINDS
 
     renderer = getattr(rt, "renderer", None)
@@ -263,13 +265,14 @@ async def render_result_image(rt, pool, pulled) -> Path | None:
     if len(pulled) not in (1, 10) or pool.kind not in KINDS:
         return None
     items = card_items(rt, pulled)
+    budget = settings_module.Settings.of(rt.shell).render_budget
     try:
         # 方法引用也放在 try 里：Renderer 缺某个分支时一样按「画不出来」降级。
         if len(pulled) == 1:
-            image = await asyncio.to_thread(_draw, renderer.render_single, items)
+            image = await asyncio.to_thread(_draw, renderer.render_single, items, budget)
             prefix = "one"
         else:
-            image = await asyncio.to_thread(_draw, renderer.render_ten, items)
+            image = await asyncio.to_thread(_draw, renderer.render_ten, items, budget)
             prefix = ("ten-cone" if pool.kind in CONE_KINDS else
                       "ten-standard" if pool.kind == "standard" else "ten")
         path = await asyncio.to_thread(renderer.save, image, prefix=prefix)

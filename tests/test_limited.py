@@ -579,6 +579,7 @@ class TestContractDisplay:
         assert "薇薇安娜" in note
         assert "不占抽数" in note
 
+
     def test_no_gift_means_no_line(self, views_mod):
         assert views_mod.render_gift_note(None) == ""
 
@@ -607,3 +608,38 @@ class TestContractDisplay:
             "测试池", [self._draft()], {"char_x": 1}, cost=1, tickets=9, gift=gift
         )
         assert "额外获得 薇薇安娜" in text
+
+
+class TestContractWarnWindow:
+    """契约提醒的提前量由调用方传进来，0 表示不提醒。"""
+
+    @pytest.fixture()
+    def service_mod(self, pkg):
+        return pkg("games.ark.service")
+
+    def test_warns_within_the_configured_window(self, service_mod):
+        rules = SimpleNamespace(contracts_for=lambda pool: 1)
+        now = 1_700_000_000
+        pool = SimpleNamespace(end_time=now + 2 * 86400)
+        contracts, expiry = service_mod.contract_display(
+            rules, pool, 3, now, warn_seconds=3 * 86400
+        )
+        assert contracts == 3 and expiry
+
+    def test_zero_turns_the_warning_off(self, service_mod):
+        rules = SimpleNamespace(contracts_for=lambda pool: 1)
+        now = 1_700_000_000
+        pool = SimpleNamespace(end_time=now + 2 * 86400)
+        contracts, expiry = service_mod.contract_display(
+            rules, pool, 3, now, warn_seconds=0
+        )
+        assert contracts == 3 and expiry == ""
+
+    def test_outside_the_window_has_no_warning(self, service_mod):
+        rules = SimpleNamespace(contracts_for=lambda pool: 1)
+        now = 1_700_000_000
+        pool = SimpleNamespace(end_time=now + 4 * 86400)
+        _, expiry = service_mod.contract_display(
+            rules, pool, 3, now, warn_seconds=3 * 86400
+        )
+        assert expiry == ""

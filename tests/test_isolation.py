@@ -136,6 +136,14 @@ class TestAdjustCommand:
         assert "现在有 0 抽" in text
         assert store.get_user("10001", "qq")["tickets"] == 0
 
+    def test_adjust_limit_comes_from_config(self, plugin, store):
+        """上限按配置来：调小之后原来的额度被拒。"""
+        plugin.config["max_adjust"] = 50
+        event = FakeEvent(admin=True, message="抽数修改 100")
+        text = run(plugin.games["ark"].run("抽数修改", event))
+        assert "不能超过 50" in text
+        assert store.get_user("10001", "qq") is None
+
     def test_non_integer_argument_is_rejected(self, plugin, store):
         event = FakeEvent(admin=True, message="抽数修改 一百")
         text = run(plugin.games["ark"].run("抽数修改", event))

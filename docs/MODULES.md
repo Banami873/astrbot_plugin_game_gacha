@@ -27,7 +27,7 @@
 | `history_view.py` | 历史卡池的目录页：年份页、类别页、定位失败的说辞、沙盒标识 | 14 个：`parse_args` / `render_page` / `render_category` / `render_match_problem` / 版面常量 | 无 |
 | `assets.py` | 运行期两棵树：`assets/<game_id>/` 放长期素材、`cache/<game_id>/` 放可删的中间产物；升级时把老目录搬一次；下载一张图落到指定路径 | 6 个：`assets_dir` / `cache_dir` / `download` / `migrate_tree` / `ASSETS_DIR` / `CACHE_DIR` | `net` |
 | `net.py` | 请求原语：三镜像回退、超时、重试、ETag 条件请求。只发请求不写文件，失败只抛 `FetchError`（`RuntimeError` 的子类） | 5 个：`FetchError` / `mirror_urls` / `request_bytes` / `request_text` / `probe_etag` | 无 |
-| `settings.py` | 一次指令内的配置快照；两处显示上限（仓库每页、多抽摘要）的唯一出口 | 16 个：`Settings` / 各默认值与取值范围常量 | 无 |
+| `settings.py` | 一次指令内的配置快照；显示上限与运行旋钮（时效、条数、抽数修改上限）的唯一出口 | 37 个：`Settings` / 各默认值与取值范围常量 | 无 |
 
 **不做什么**：`core/` 里不出现任何一款游戏的专有词，也不 import `games/`。这条由
 `tests/test_architecture.py` 查。

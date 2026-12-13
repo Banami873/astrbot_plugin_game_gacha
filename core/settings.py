@@ -1,16 +1,17 @@
-"""历史卡池、多抽与两处显示上限的配置面。
+"""历史卡池、多抽、显示上限与运行旋钮的配置面。
 
 配置项都在这里读一次，两个游戏拿同一个 `Settings`——同一个键在方舟读成「沙盒」、
-在星铁读成「隔离」这种事故，光靠「记得对」是防不住的。仓库每页条数与摘要上限同样
-是两游戏共用的单个 int，不按 `game_id` 分。
+在星铁读成「隔离」这种事故，光靠「记得对」是防不住的。仓库每页条数、摘要上限与运行
+旋钮同样是两游戏共用的单个值，不按 `game_id` 分。
 
-面板上这两组配置各自收在一个 object 里（`multi_pull` 与 `history`），所以这里先取整块
-再读字段。名单与范围仍是**按游戏**的，键写成 `history.scope_<game_id>` /
+面板上这些配置收在三个 object 里（`multi_pull`、`history`、`timeouts`），所以这里先取
+整块再读字段。名单与范围仍是**按游戏**的，键写成 `history.scope_<game_id>` /
 `history.pools_<game_id>`，本模块按前缀扫出来放进两张表，因此这里不出现任何一款游戏的
 名字：加游戏只加配置项。
 
-本模块只做「把配置翻成有类型的值」：不判断能不能抽、不碰存档。优先级（沙盒 → 全局免费
-→ 历史免费 → 按档位扣）在 `core/saves.py` 与各游戏的抽卡流程里。
+本模块只做「把配置翻成有类型的值」：不判断能不能抽、不碰存档、不拿时间。优先级（沙盒
+→ 全局免费 → 历史免费 → 按档位扣）在 `core/saves.py` 与各游戏的抽卡流程里；旋钮的秒数
+由带外壳的调用点取了传进纯函数，本模块不代替它们计时。
 
 公开：见 `__all__`。不做什么：只做上面说的那一件事，别的留给调用方。
 """
@@ -27,11 +28,32 @@ from astrbot.api import logger
 _LOG = "[astrbot_plugin_game_gacha]"
 
 __all__ = [
+    "DEFAULT_CATEGORY_LIMIT",
+    "DEFAULT_CONTRACT_WARN_HOURS",
+    "DEFAULT_MAX_ADJUST",
     "DEFAULT_MULTI_MAX",
+    "DEFAULT_PREVIEW_LIMIT",
+    "DEFAULT_RENDER_BUDGET",
+    "DEFAULT_SANDBOX_TTL",
+    "DEFAULT_SESSION_TTL",
     "DEFAULT_SUMMARY_LIMIT",
     "DEFAULT_WAREHOUSE_PAGE_SIZE",
+    "MAX_MAX_ADJUST",
+    "MAX_CATEGORY_LIMIT",
+    "MAX_CONTRACT_WARN_HOURS",
     "MAX_DISPLAY_LIMIT",
     "MAX_MULTI_MAX",
+    "MAX_PREVIEW_LIMIT",
+    "MAX_RENDER_BUDGET",
+    "MAX_SANDBOX_TTL",
+    "MAX_SESSION_TTL",
+    "MIN_CATEGORY_LIMIT",
+    "MIN_CONTRACT_WARN_HOURS",
+    "MIN_MAX_ADJUST",
+    "MIN_PREVIEW_LIMIT",
+    "MIN_RENDER_BUDGET",
+    "MIN_SANDBOX_TTL",
+    "MIN_SESSION_TTL",
     "SAVE_ISOLATED",
     "SAVE_MODES",
     "SAVE_SANDBOX",
@@ -61,9 +83,10 @@ SCOPE_LIST = "list"
 SCOPE_ALL = "all"
 SCOPES: tuple[str, ...] = (SCOPE_LIST, SCOPE_ALL)
 
-# 两块 object 型的配置，以及历史池那块里按游戏分的那两项（前缀后面就是 `game_id`）。
+# 三块 object 型的配置，以及历史池那块里按游戏分的那两项（前缀后面就是 `game_id`）。
 MULTI_SECTION = "multi_pull"
 HISTORY_SECTION = "history"
+TIMEOUT_SECTION = "timeouts"
 SCOPE_PREFIX = "scope_"
 POOLS_PREFIX = "pools_"
 
@@ -74,6 +97,17 @@ MAX_MULTI_MAX = 100
 DEFAULT_WAREHOUSE_PAGE_SIZE = 12
 DEFAULT_SUMMARY_LIMIT = 8
 MAX_DISPLAY_LIMIT = 100
+
+# 运行旋钮：都按整数读，0 / 负数 / 非整数回落默认，超界夹到边界。
+# 契约提醒的 0 例外：表示关闭，不用回落；它按小时填，其余按秒。
+DEFAULT_SESSION_TTL, MIN_SESSION_TTL, MAX_SESSION_TTL = 300, 5, 1800
+DEFAULT_SANDBOX_TTL, MIN_SANDBOX_TTL, MAX_SANDBOX_TTL = 600, 15, 86400
+DEFAULT_RENDER_BUDGET, MIN_RENDER_BUDGET, MAX_RENDER_BUDGET = 15, 1, 300
+DEFAULT_CONTRACT_WARN_HOURS = 72
+MIN_CONTRACT_WARN_HOURS, MAX_CONTRACT_WARN_HOURS = 0, 336
+DEFAULT_PREVIEW_LIMIT, MIN_PREVIEW_LIMIT, MAX_PREVIEW_LIMIT = 25, 1, 100
+DEFAULT_CATEGORY_LIMIT, MIN_CATEGORY_LIMIT, MAX_CATEGORY_LIMIT = 50, 1, 100
+DEFAULT_MAX_ADJUST, MIN_MAX_ADJUST, MAX_MAX_ADJUST = 100000, 1, 999999999
 
 # 名单项的分隔：面板把它当字符串存时，玩家可能用逗号或换行分开。
 _LIST_SPLIT = re.compile(r"[,，\n]")
@@ -125,6 +159,28 @@ def _as_display_limit(value, default: int) -> int:
     if number <= 0:
         return default
     return min(MAX_DISPLAY_LIMIT, number)
+
+
+def _as_bounded_int(
+    value, default: int, low: int, high: int, *, zero_ok: bool = False
+) -> int:
+    """运行旋钮的整数校验：坏值回落默认，超界夹到边界。
+
+    Args:
+        value: 面板里的值。
+        default: 非法值回落的默认。
+        low: 下界。
+        high: 上界。
+        zero_ok: `low` 为 0 时是否把 0 当合法值（契约提醒用它表示关闭）。默认否，
+            此时 0 与负数一样当「没填」。
+
+    Returns:
+        落在 `[low, high]` 内的整数。
+    """
+    number = _as_int(value, default)
+    if number < 0 or (number == 0 and not zero_ok):
+        return default
+    return min(high, max(low, number))
 
 
 def _as_enum(value, allowed: tuple[str, ...], default: str) -> str:
@@ -216,6 +272,13 @@ class Settings:
         multi_text: 多抽是否回文字摘要。
         warehouse_page_size: `/仓库` 每页条数，夹在 1–100。
         multi_summary_limit: 多抽摘要里次高星最多列几条，夹在 1–100。
+        session_ttl: 反问与菜单会话共用的有效期（秒），夹在 5–1800。
+        sandbox_ttl: 沙盒有效期（秒），夹在 15–86400。
+        render_budget: 出图等待预算（秒），夹在 1–300。
+        contract_warn_hours: 方舟契约提醒提前量（小时），夹在 0–336；0 表示关闭。
+        preview_limit: 历史池按年份列时每组条数，夹在 1–100。
+        category_limit: 历史池细看时最多列几条，夹在 1–100。
+        max_adjust: 单次抽数修改上限，夹在 1–999999999。
     """
 
     history_enabled: bool = False
@@ -231,6 +294,13 @@ class Settings:
     multi_text: bool = True
     warehouse_page_size: int = DEFAULT_WAREHOUSE_PAGE_SIZE
     multi_summary_limit: int = DEFAULT_SUMMARY_LIMIT
+    session_ttl: int = DEFAULT_SESSION_TTL
+    sandbox_ttl: int = DEFAULT_SANDBOX_TTL
+    render_budget: int = DEFAULT_RENDER_BUDGET
+    contract_warn_hours: int = DEFAULT_CONTRACT_WARN_HOURS
+    preview_limit: int = DEFAULT_PREVIEW_LIMIT
+    category_limit: int = DEFAULT_CATEGORY_LIMIT
+    max_adjust: int = DEFAULT_MAX_ADJUST
 
     @classmethod
     def of(cls, shell) -> "Settings":
@@ -242,12 +312,13 @@ class Settings:
             shell: 插件外壳，配置挂在 `config` 上。
 
         Returns:
-            `Settings`。`multi_pull.max` 与两处显示上限都会被夹到合法区间。
+            `Settings`。`multi_pull.max`、显示上限与运行旋钮都会被夹到合法区间。
 
         游戏改过名时，外壳上的 `game_aliases` 把旧键搬到新键下（见 `_per_game`）。
         """
         history = _section(shell, HISTORY_SECTION)
         multi = _section(shell, MULTI_SECTION)
+        timeouts = _section(shell, TIMEOUT_SECTION)
         root = _root(shell)
         maximum = _as_int(_cfg(multi, "max", DEFAULT_MULTI_MAX), DEFAULT_MULTI_MAX)
         if maximum <= 0:
@@ -274,6 +345,49 @@ class Settings:
             multi_summary_limit=_as_display_limit(
                 _cfg(multi, "summary_limit", DEFAULT_SUMMARY_LIMIT),
                 DEFAULT_SUMMARY_LIMIT,
+            ),
+            session_ttl=_as_bounded_int(
+                _cfg(timeouts, "session_ttl", DEFAULT_SESSION_TTL),
+                DEFAULT_SESSION_TTL,
+                MIN_SESSION_TTL,
+                MAX_SESSION_TTL,
+            ),
+            sandbox_ttl=_as_bounded_int(
+                _cfg(timeouts, "sandbox_ttl", DEFAULT_SANDBOX_TTL),
+                DEFAULT_SANDBOX_TTL,
+                MIN_SANDBOX_TTL,
+                MAX_SANDBOX_TTL,
+            ),
+            render_budget=_as_bounded_int(
+                _cfg(timeouts, "render_budget", DEFAULT_RENDER_BUDGET),
+                DEFAULT_RENDER_BUDGET,
+                MIN_RENDER_BUDGET,
+                MAX_RENDER_BUDGET,
+            ),
+            contract_warn_hours=_as_bounded_int(
+                _cfg(timeouts, "contract_warn_hours", DEFAULT_CONTRACT_WARN_HOURS),
+                DEFAULT_CONTRACT_WARN_HOURS,
+                MIN_CONTRACT_WARN_HOURS,
+                MAX_CONTRACT_WARN_HOURS,
+                zero_ok=True,
+            ),
+            preview_limit=_as_bounded_int(
+                _cfg(root, "preview_limit", DEFAULT_PREVIEW_LIMIT),
+                DEFAULT_PREVIEW_LIMIT,
+                MIN_PREVIEW_LIMIT,
+                MAX_PREVIEW_LIMIT,
+            ),
+            category_limit=_as_bounded_int(
+                _cfg(root, "category_limit", DEFAULT_CATEGORY_LIMIT),
+                DEFAULT_CATEGORY_LIMIT,
+                MIN_CATEGORY_LIMIT,
+                MAX_CATEGORY_LIMIT,
+            ),
+            max_adjust=_as_bounded_int(
+                _cfg(root, "max_adjust", DEFAULT_MAX_ADJUST),
+                DEFAULT_MAX_ADJUST,
+                MIN_MAX_ADJUST,
+                MAX_MAX_ADJUST,
             ),
         )
 

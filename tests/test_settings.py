@@ -1,7 +1,7 @@
 """配置面：一次读成 Settings。
 
-面板把「一次多抽」与「历史卡池」各收在一个 object 里，所以用例传的是嵌套字典：
-`_Shell(history={"save": "isolated"})`。名字仍是 `history.scope_<game_id>` 这一层
+面板把「一次多抽」「历史卡池」「时效与预算」各收在一个 object 里，所以用例传的是嵌套
+字典：`_Shell(history={"save": "isolated"})`。名字仍是 `history.scope_<game_id>` 这一层
 按前缀扫出来的，加游戏只加配置项。
 """
 
@@ -34,6 +34,11 @@ def test_defaults(settings_mod):
     assert s.multi_text is True
     assert s.warehouse_page_size == 12
     assert s.multi_summary_limit == 8
+    assert s.session_ttl == 300
+    assert s.sandbox_ttl == 600 and s.render_budget == 15
+    assert s.contract_warn_hours == 72
+    assert s.preview_limit == 25 and s.category_limit == 50
+    assert s.max_adjust == 100000
 
 
 def test_missing_sections_fall_back(settings_mod):
@@ -95,6 +100,59 @@ def test_display_limits_are_clamped(settings_mod):
     assert limit(-1) == 8
     assert limit("x") == 8
     assert limit(101) == 100
+
+
+def test_timeout_knobs_are_clamped(settings_mod):
+    """三个秒数旋钮同一套规则：0/负数/非整数回落默认，超界夹到边界。"""
+
+    def read(key, value):
+        return getattr(
+            settings_mod.Settings.of(_Shell(timeouts={key: value})), key
+        )
+
+    for key, default, low, high in (
+        ("session_ttl", 300, 5, 1800),
+        ("sandbox_ttl", 600, 15, 86400),
+        ("render_budget", 15, 1, 300),
+    ):
+        assert read(key, low) == low
+        assert read(key, high) == high
+        assert read(key, high + 1) == high
+        assert read(key, 0) == default
+        assert read(key, -1) == default
+        assert read(key, "abc") == default
+
+
+def test_contract_warn_hours_zero_means_off(settings_mod):
+    """契约提醒的 0 是合法的关闭值，不回落默认；负数仍回落。"""
+    read = lambda value: settings_mod.Settings.of(
+        _Shell(timeouts={"contract_warn_hours": value})
+    ).contract_warn_hours
+    assert read(0) == 0
+    assert read(72) == 72
+    assert read(336) == 336
+    assert read(400) == 336
+    assert read(-1) == 72
+    assert read("abc") == 72
+
+
+def test_display_and_adjust_limits_are_clamped(settings_mod):
+    """三个顶层上限：0/负数/非整数回落默认，超上界夹到边界。"""
+
+    def read(key, value):
+        return getattr(settings_mod.Settings.of(_Shell(**{key: value})), key)
+
+    for key, default, low, high in (
+        ("preview_limit", 25, 1, 100),
+        ("category_limit", 50, 1, 100),
+        ("max_adjust", 100000, 1, 999999999),
+    ):
+        assert read(key, low) == low
+        assert read(key, high) == high
+        assert read(key, high + 1) == high
+        assert read(key, 0) == default
+        assert read(key, -1) == default
+        assert read(key, "abc") == default
 
 
 def test_pool_list_accepts_list_and_string(settings_mod):

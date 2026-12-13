@@ -128,8 +128,14 @@ class TestDispatch:
     def test_no_default_asks_which_game(self, cli, shell, ark, hsr):
         """没写游戏也没有默认值时**不抽**，先问一句（答完补跑在 04 的用例里）。"""
         text = collect(cli.dispatch(shell, Event("十连 常驻"), "十连"))
-        assert text == "你要抽哪个？回「方舟」或「星铁」（1 分钟内有效）"
+        assert text == "你要抽哪个？回「方舟」或「星铁」（300 秒内有效）"
         assert ark.calls == [] and hsr.calls == []
+
+    def test_prompt_text_follows_configured_ttl(self, cli, shell):
+        """文案里的秒数跟着配置走，管理员改了 TTL 不会误导玩家。"""
+        shell.config = {"timeouts": {"session_ttl": 90}}
+        text = collect(cli.dispatch(shell, Event("十连 常驻"), "十连"))
+        assert text == "你要抽哪个？回「方舟」或「星铁」（90 秒内有效）"
 
     def test_the_question_remembers_what_was_asked(self, cli, shell):
         """反问期间那句指令得留着，答完要按原参数补跑（不带上游戏词）。"""

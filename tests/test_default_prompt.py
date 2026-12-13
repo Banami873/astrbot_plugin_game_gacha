@@ -14,6 +14,7 @@
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import time
 
 import pytest
@@ -79,6 +80,7 @@ class Shell:
             tmp_path / "default_game.json", labels=self._game_labels
         )
         self.context = context if context is not None else FakeContext()
+        self.config: dict = {}
         self._pending: dict = {}
 
     def _game_labels(self) -> dict[str, str]:
@@ -130,11 +132,24 @@ async def ask(cli, shell, message: str = "十连 常驻") -> str:
     return chunks[0]
 
 
+def short_session_ttl(cli, monkeypatch, seconds: float = 0.05):
+    """把会话有效期改短，免去用例真的等 300 秒。
+
+    面板只收整数秒，所以直接在配置读入口上替换快照，不走夹取。
+    """
+    original = cli.settings_module.Settings.of
+
+    def read(shell):
+        return dataclasses.replace(original(shell), session_ttl=seconds)
+
+    monkeypatch.setattr(cli.settings_module.Settings, "of", read)
+
+
 class TestAskAndReplay:
     @pytest.mark.asyncio
     async def test_answer_sets_default_and_replays_the_command(self, cli, shell, hsr):
         """新号 `/十连 常驻` → 被问 → 回「星铁」→ 回执 + 星铁十连结果。"""
-        assert await ask(cli, shell) == "你要抽哪个？回「方舟」或「星铁」（1 分钟内有效）"
+        assert await ask(cli, shell) == "你要抽哪个？回「方舟」或「星铁」（300 秒内有效）"
         assert hsr.calls == []
 
         answer = Event("星铁")
@@ -241,7 +256,7 @@ class TestTimeout:
     async def test_the_reminder_is_sent_and_the_answer_is_forgotten(
         self, cli, shell, monkeypatch
     ):
-        monkeypatch.setattr(cli, "PROMPT_TTL", 0.05)
+        short_session_ttl(cli, monkeypatch)
         await ask(cli, shell)
 
         assert await wait_until(lambda: not cli.pending_table(shell))
@@ -260,7 +275,7 @@ class TestTimeout:
 
     @pytest.mark.asyncio
     async def test_asking_again_restarts_the_clock(self, cli, shell, monkeypatch):
-        monkeypatch.setattr(cli, "PROMPT_TTL", 0.05)
+        short_session_ttl(cli, monkeypatch)
         await ask(cli, shell, "十连")
         first = cli.pending_table(shell)[("10001", "qq")]
         await ask(cli, shell, "单抽")
@@ -277,7 +292,7 @@ class TestTimeout:
         self, cli, shell, monkeypatch
     ):
         """等待期间发 `/十连 星铁`：悬案作废，到点不提醒。"""
-        monkeypatch.setattr(cli, "PROMPT_TTL", 0.05)
+        short_session_ttl(cli, monkeypatch)
         await ask(cli, shell)
         pending = cli.pending_table(shell)[("10001", "qq")]
 
@@ -305,7 +320,7 @@ class TestTimeout:
     @pytest.mark.asyncio
     async def test_a_failing_send_does_not_blow_up(self, cli, shell, monkeypatch):
         """平台不支持主动消息：静默放弃，pending 照样清掉。"""
-        monkeypatch.setattr(cli, "PROMPT_TTL", 0.05)
+        short_session_ttl(cli, monkeypatch)
         shell.context = FakeContext(fail=True)
         await ask(cli, shell)
         assert await wait_until(lambda: not cli.pending_table(shell))
@@ -318,7 +333,7 @@ class TestLifecycle:
         self, cli, shell, pkg, monkeypatch
     ):
         """等待期间 `/默认游戏 方舟`：直接设好，到点不再提醒。"""
-        monkeypatch.setattr(cli, "PROMPT_TTL", 0.05)
+        short_session_ttl(cli, monkeypatch)
         await ask(cli, shell)
         pending = cli.pending_table(shell)[("10001", "qq")]
 

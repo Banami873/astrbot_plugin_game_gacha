@@ -38,12 +38,10 @@ from . import updater
 from .core import history_view
 from .core import sandbox as sandbox_mod
 from .core import session as session_mod
+from .core import settings as settings_module
 
 # 帮助里指令名的对齐宽度下限（终端显示列数，一个汉字两列）。实际宽度按最长用法现算。
 _MIN_WIDTH = 26
-
-# 反问的有效期（秒）。到点主动发一条提醒，然后忘掉这件事（见 `docs/ARCHITECTURE.md` 第四节）。
-PROMPT_TTL = 60.0
 
 
 # ---- 词法 ----------------------------------------------------------------
@@ -130,8 +128,8 @@ def resolve(shell, event: AstrMessageEvent, words: Sequence[str]):
 # ---- 首次反问 ------------------------------------------------------------
 #
 # 没写游戏词、也没有默认值时，与其让玩家先去查 `/默认游戏` 怎么写，不如就地问他一句：
-# 「你要抽哪个？」，答完**把刚才那条指令补跑一遍**。状态只在内存里活 60 秒——
-# 这个值一旦落盘就成了「默认游戏」，而它现在还不是（见 `docs/ARCHITECTURE.md` 第四节）。
+# 「你要抽哪个？」，答完**把刚才那条指令补跑一遍**。状态只在内存里活 session_ttl 秒（默认 300，
+# 可在配置面板改）——这个值一旦落盘就成了「默认游戏」，而它现在还不是（见 `docs/ARCHITECTURE.md` 第四节）。
 
 
 @dataclass
@@ -145,7 +143,7 @@ class PendingDefault:
         expires: 截止时刻，取自 `time.monotonic()`。
         task: 到点提醒任务；没有事件循环时为 None。
 
-    状态只在内存里活 60 秒，不落盘——落盘就成了「默认游戏」，
+    状态只在内存里活 session_ttl 秒（默认 300，可在配置面板改），不落盘——落盘就成了「默认游戏」，
     而它现在还不是（见 `docs/ARCHITECTURE.md` 第四节）。
     """
 
@@ -245,7 +243,8 @@ def prompt_text(shell) -> str:
     available = list(labels(shell).values())
     if not available:
         return "当前没有可用游戏。"
-    return f"你要抽哪个？回「{'」或「'.join(available)}」（1 分钟内有效）"
+    ttl = settings_module.Settings.of(shell).session_ttl
+    return f"你要抽哪个？回「{'」或「'.join(available)}」（{ttl} 秒内有效）"
 
 
 def timeout_text(shell) -> str:
@@ -311,11 +310,12 @@ def begin_prompt(shell, event: AstrMessageEvent, verb: str, args) -> str:
     key = _pending_key(shell, event)
     drop_pending(shell, key)
     session_mod.drop(shell, key)
+    ttl = settings_module.Settings.of(shell).session_ttl
     pending = PendingDefault(
         verb=verb,
         args=list(args),
         umo=getattr(event, "unified_msg_origin", "") or "",
-        expires=time.monotonic() + PROMPT_TTL,
+        expires=time.monotonic() + ttl,
     )
     pending_table(shell)[key] = pending
     _schedule_reminder(shell, key, pending)
