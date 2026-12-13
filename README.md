@@ -4,7 +4,7 @@
 
 [![version](https://img.shields.io/badge/version-v1.1.1-blue)](https://github.com/Banami873/astrbot_plugin_game_gacha/releases)
 [![license](https://img.shields.io/badge/license-AGPL--3.0-green)](LICENSE)
-[![AstrBot](https://img.shields.io/badge/AstrBot-4.5%2B-purple)](https://github.com/AstrBotDevs/AstrBot)
+[![AstrBot](https://img.shields.io/badge/AstrBot-4.30.0%2B-purple)](https://github.com/AstrBotDevs/AstrBot)
 
 > 插件仍然在持续开发，仍有许多功能等待完善。
 > 插件主体代码由 AI 生成，可能存在不足或错误。
@@ -67,7 +67,7 @@
 
 ## 📦 安装
 
-需要 **AstrBot 4.5 及以上**。Python 侧依赖 Pillow 与 numpy，写在 `requirements.txt` 里。
+需要 **AstrBot 4.30.0 及以上**。Python 侧依赖 Pillow 与 numpy，写在 `requirements.txt` 里。
 
 **从插件市场安装（推荐）**：AstrBot 面板「插件」页 → 插件市场 → 搜「抽卡模拟器」，装上后启用。依赖由 AstrBot 自动装好。
 
